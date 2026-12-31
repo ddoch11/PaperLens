@@ -52,6 +52,7 @@ enum UpdateChecker {
             if version == currentVersion { AppStore.shared.flash(L("PaperLens is now version \(version)")) }
         }
         Task {
+            await clearLeftovers()
             await pickUpWaiting()
             checkIfDue()
         }
@@ -71,6 +72,7 @@ enum UpdateChecker {
             if userInitiated { inform(L("Version unknown"), L("Updates can be checked only when PaperLens runs as an app.")) }
             return
         }
+        guard !installing else { progressWindow?.makeKeyAndOrderFront(nil); return }
         Task {
             let release = await latestRelease()
             guard let release else {
@@ -127,11 +129,44 @@ enum UpdateChecker {
     private static var fetching = false
     /// The script that replaces the app has been started.
     private static var replacing = false
+    /// A version that was asked for is on its way. One at a time: the first that is done quits the app.
+    private static var installing = false
 
     /// Where the new version waits. Not a temporary folder: those are cleared after some days.
     private static var waitingRoom: URL {
         let name = ProcessInfo.processInfo.environment["PAPERLENS_DEFAULTS_SUITE"].flatMap { $0.isEmpty ? nil : $0 } ?? Bundle.main.bundleIdentifier ?? "PaperLens"
         return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(name + ".update", isDirectory: true)
+    }
+
+    /// Where a version that was asked for is fetched to. PAPERLENS_UPDATE_FOLDER: somewhere else (tests).
+    private static var workFolder: URL {
+        ProcessInfo.processInfo.environment["PAPERLENS_UPDATE_FOLDER"].map { URL(fileURLWithPath: $0, isDirectory: true) } ?? FileManager.default.temporaryDirectory
+    }
+
+    /// Up to 0.0.10 an update could leave its image open: the app was quit meanwhile, by hand or by a second update. macOS
+    /// then takes the app for one that is not done yet and keeps it in the Dock, with the icon it had at the time.
+    /// Another copy of the app may be fetching a version right now: nothing younger than an hour is touched.
+    private static func clearLeftovers() async {
+        let folders = (try? FileManager.default.contentsOfDirectory(at: workFolder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        var found = false
+        for work in folders where work.lastPathComponent.hasPrefix("PaperLensUpdate-") {
+            guard let date = try? work.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, date < Date(timeIntervalSinceNow: -3600) else { continue }
+            if await discard(work) { found = true }
+        }
+        guard found else { return }
+        NSLog("PaperLens update: closed an image that an earlier one had left open")
+        // The Dock took the old icon for this run, too.
+        NSApp.applicationIconImage = NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
+    }
+
+    /// Removes a work folder. Answers whether an image was still open in it.
+    @discardableResult
+    private static func discard(_ work: URL) async -> Bool {
+        let mount = work.appendingPathComponent("mount", isDirectory: true)
+        let open = FileManager.default.fileExists(atPath: mount.appendingPathComponent("PaperLens.app").path)
+        if open { _ = try? await run("/usr/bin/hdiutil", ["detach", mount.path, "-force"], "") }
+        try? FileManager.default.removeItem(at: work)
+        return open
     }
 
     /// The person switched it on or off.
@@ -159,7 +194,7 @@ enum UpdateChecker {
         guard FileManager.default.fileExists(atPath: waitingRoom.path) else { return }
         guard automatic, let current = currentVersion, let version = version(of: app), isNewer(version, than: current),
               (try? await verify(app, version: version)) != nil else {
-            try? FileManager.default.removeItem(at: waitingRoom)
+            await discard(waitingRoom)
             return
         }
         state.waiting = Waiting(version: version, app: app)
@@ -201,12 +236,15 @@ enum UpdateChecker {
     }
 
     private static func install(_ release: Release) {
+        guard !installing else { return }
+        installing = true
         Task {
+            defer { installing = false }
             do {
                 var staged = state.waiting.flatMap { $0.version == release.version ? $0.app : nil }
                 if staged == nil {
                     showProgress(L("Downloading the new version..."))
-                    staged = try await stage(release, in: FileManager.default.temporaryDirectory.appendingPathComponent("PaperLensUpdate-\(UUID().uuidString)", isDirectory: true))
+                    staged = try await stage(release, in: workFolder.appendingPathComponent("PaperLensUpdate-\(UUID().uuidString)", isDirectory: true))
                 }
                 showProgress(L("Replacing the app and opening it again..."))
                 // PAPERLENS_UPDATE_NO_RELAUNCH=1: swap only (tests).
@@ -232,7 +270,7 @@ enum UpdateChecker {
     private static func stage(_ release: Release, in work: URL) async throws -> URL {
         guard let asset = release.asset else { throw UpdateError.message(L("The release has no PaperLens.dmg.")) }
         let fm = FileManager.default
-        try? fm.removeItem(at: work)
+        await discard(work)
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
 
         var request = URLRequest(url: asset, timeoutInterval: 120)
@@ -244,16 +282,18 @@ enum UpdateChecker {
         let dmg = work.appendingPathComponent("PaperLens.dmg")
         try fm.moveItem(at: downloaded, to: dmg)
 
-        let mount = work.appendingPathComponent("mount", isDirectory: true)
-        try await run("/usr/bin/hdiutil", ["attach", dmg.path, "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount.path], L("Couldn't open the DMG"))
+        // One shell for all of it: when the app is quit meanwhile it goes on and closes the image. What the tools say goes to
+        // a file: with nobody left to read it, hdiutil would end right after it opened the image.
         let staged = work.appendingPathComponent("PaperLens.app", isDirectory: true)
-        do {
-            try await run("/usr/bin/ditto", [mount.appendingPathComponent("PaperLens.app").path, staged.path], L("Couldn't take the app out of the DMG"))
-        } catch {
-            _ = try? await run("/usr/bin/hdiutil", ["detach", mount.path, "-force"], "")
-            throw error
-        }
-        _ = try? await run("/usr/bin/hdiutil", ["detach", mount.path, "-force"], "")
+        let takeOut = """
+        { /usr/bin/hdiutil attach "$1" -nobrowse -readonly -noautoopen -mountpoint "$2" && /usr/bin/ditto "$2/PaperLens.app" "$3"; } > "$4" 2>&1
+        result=$?
+        /usr/bin/hdiutil detach "$2" -force > /dev/null 2>&1
+        [ $result = 0 ] || grep -v "is deprecated" "$4" >&2
+        exit $result
+        """
+        try await run("/bin/sh", ["-c", takeOut, "sh", dmg.path, work.appendingPathComponent("mount").path, staged.path, work.appendingPathComponent("log.txt").path],
+                      L("Couldn't take the app out of the DMG"))
         try? fm.removeItem(at: dmg)
 
         try await verify(staged, version: release.version)

@@ -323,7 +323,6 @@ extension UILanguage {
         "Get the DMG": "DMG 받기",
         "The release has no PaperLens.dmg.": "릴리스에 PaperLens.dmg 파일이 없습니다.",
         "Download failed (HTTP %1).": "내려받기 실패 (HTTP %1).",
-        "Couldn't open the DMG": "DMG를 열지 못했습니다",
         "Couldn't take the app out of the DMG": "앱을 꺼내지 못했습니다",
         "The downloaded app is not PaperLens %1.": "받은 앱이 PaperLens %1 이 아닙니다.",
         "The downloaded app is not signed correctly": "받은 앱의 서명이 올바르지 않습니다",

@@ -110,7 +110,7 @@ docs/readme/             README의 그림 (draw.py가 영어판과 한국어판(
 - 대조 화면은 창 높이만큼 긴 두 쪽과 가운데 고정된 그림자(`.pl-sheet`)다. 수식, 그림, 코드, 표는 양쪽에 다 놓는다(`.pl-pair`). 폭이 모자란 수식은 70%까지 줄이고, 그래도 넘치면 두 쪽에 걸쳐 놓는다(`fitPairs`, `.pl-wide`).
 - 창이나 패널 폭이 바뀌면 줄이 다시 나뉜다. `reader.js`와 `webpage.js`의 `keepPlace`가 읽던 문장이나 방금 누른 글자를 같은 높이에 둔다.
 - 대조 화면은 두 쪽이 같이 스크롤되고 막대는 오른쪽 하나다. PDF는 `LayoutPDFView`의 "Scrolling together"가 맞춘다: 사람이 굴린 쪽(`didLiveScroll`)이 앞장서고, 문서를 새로 읽거나 크기가 바뀌어 생긴 움직임은 스크롤로 치지 않는다. PDFView가 알리는 크기는 소수점 아래 끝자리가 매번 달라서 같은지는 오차를 두고 본다. 고치면 `PAPERLENS_UI_SCROLL=1`과 `PAPERLENS_UI_BOOKMARK=1`을 PDF 논문으로 돌린다.
-- 자동 업데이트(`UpdateChecker`)는 새 앱을 받아 두고 앱이 꺼질 때만 바꾼다. 시험은 `PAPERLENS_UI_QUIT`과 앱 사본으로 하고, 쓰는 앱에 대고 하지 않는다.
+- 자동 업데이트(`UpdateChecker`)는 새 앱을 받아 두고 앱이 꺼질 때만 바꾼다. 시험은 `PAPERLENS_UI_QUIT`과 앱 사본으로 하고, 쓰는 앱에 대고 하지 않는다. DMG는 자식 셸 하나가 열고 닫으며, 앱이 중간에 꺼져도 닫혀야 한다. 열린 채 남으면 macOS가 그 앱을 끝나지 않은 앱으로 보고 Dock에 옛 아이콘으로 남겨 둔다. 셸이 쓰는 글은 파일로 보낸다(파이프는 앱이 꺼지면 끊기고, `hdiutil`은 DMG를 연 직후에 그 때문에 죽는다). 앱을 켜면 임시 폴더에서 한 시간이 넘은 `PaperLensUpdate-*`를 치우므로, 시험할 때는 `PAPERLENS_UPDATE_FOLDER`로 다른 폴더를 준다. 임시 폴더는 `TMPDIR`로 바뀌지 않는다.
 - GUI 앱은 셸 PATH를 못 받는다. CLI 경로는 `CLILocator`로 탐지한다.
 
 - 요약 영상의 대본은 데이터다. 모델이 쓴 글을 코드로 실행하지 않는다(글은 웹에서 온 것이라 지시문이 섞일 수 있다). 새 장면 종류는 `Storyboard.Kind`, `film.js`의 `kinds`, `StoryboardPrompt.system`을 같이 고친다. 지시문의 예시는 시험에 쓰는 논문과 무관한 소재로 둔다(모델이 예시를 베낀다).
