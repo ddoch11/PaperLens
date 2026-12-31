@@ -24,7 +24,7 @@ Sources/PaperLensCore/   라이브러리 (UI 없음)
   Model/        Paper, Section, Block, Paragraph, Sentence / Translation, PaperDocument (translation.json), PaperFigures (그림 뷰어에 넘길 것만 추리기, 웹 페이지·레이아웃 PDF의 그림 목록을 뷰어용 논문으로 바꾸기, 저장할 파일 이름)
   Importers/    ArxivID, LaTeXMLParser (arXiv HTML/ar5iv), ArxivHTMLImporter (fetch+figures+metadata), ImageFetcher (그림 받기·다시 시도), PDFImporter (구조 폴백),
                 PDFFigureExtractor, PDFTextLocator (NormalizedText)
-  Web/          웹 페이지 모드: WebPageIndex (web.json), WebPageSession (화면 밖 WKWebView), WebPageImporter, PagePictureFiles (페이지의 그림을 파일로: 뷰어와 요약 영상이 같이 씀). 페이지 스크립트는 Reader/webpage.js
+  Web/          웹 페이지 모드: WebPageIndex (web.json), WebPageSession (화면 밖 WKWebView), WebPageImporter, PagePictureFiles (페이지의 그림을 파일로: 뷰어와 요약 영상이 같이 씀), OutsideLink (페이지와 논문이 시스템에 넘길 수 있는 주소, 웹 뷰가 스스로 띄울 수 있는 주소, 내려받는 파일의 이름). 페이지 스크립트는 Reader/webpage.js
   Layout/       레이아웃 유지 모드: LayoutModel (layout.json / layout-index.json), LayoutFigures (설명 글로 그림 자리를 찾아 PDF로 오려 내기), LayoutExtractor (줄→블록→단위, 역할 분류),
                 TranslatedPDFRenderer (translated.pdf + 문장 좌표와 줄마다 글자 위치 색인), LayoutWords (고른 글자를 두 PDF에서 읽고 다시 찾기), FormulaSetter (⟦m⟧ → 조판한 수식), LaTeXPlainText (⟦m⟧ → 유니코드 수식 텍스트), LayoutIndices (글자 크기로 첨자 찾기)
   Text/         SentenceSplitter (NLTokenizer + 약어 보정), TextNormalizer, MathPlaceholder (⟦m12⟧)
@@ -79,7 +79,7 @@ docs/readme/             README의 그림 (draw.py가 영어판과 한국어판(
 - 일반 폴더(`PlainFolder`)에는 사본만 둔다. 어느 논문의 사본인지는 폴더의 확장 속성(`kr.sangjin.paperlens.paper`)에 적는다. 앱에서 논문을 지워도 사본은 지우지 않고, 폴더는 비었을 때만 지운다.
 - 예전 버전에서 올라온 설정에는 `SettingsUpgrade`가 한국어 화면, 한국어 번역, vault(없으면 "앱 안에만")를 채운다. 새 항목의 기본값이 새 사용자와 기존 사용자에게 달라야 하면 여기에 넣는다.
 - `translation.json` 하나가 정본. reader.js와 Swift가 같은 JSON을 읽는다. 필드를 추가할 때는 옵션으로, 둘 다 고친다.
-- Claude CLI는 `--bare`를 쓰지 않는다 (keychain 인증을 건너뛰어 실패). 대신 `--system-prompt` + `--tools ""` + 빈 작업 디렉토리.
+- Claude CLI는 `--bare`를 쓰지 않는다 (keychain 인증을 건너뛰어 실패). 대신 `--system-prompt` + `--tools ""` + 빈 작업 디렉토리. 번역과 질문 모두 `--setting-sources project --strict-mcp-config`도 붙인다: 읽는 글이 밖에서 온 것이고, `--tools ""`는 기본 도구만 끄므로 사용자의 설정·훅·MCP 서버를 붙이지 않는다(`testClaudeCallsLeaveTheUsersSetupOut`).
 - 앱은 App Sandbox 없음 (CLI 자식 프로세스 + `~/.claude`, `~/.codex` 인증 필요). App Store 배포 없음.
 - 번역 호출은 전부 `CallQueue` 하나를 거친다(앱의 `AppStore.calls`, 모두 합쳐 `callLimit`개). 실패의 뜻은 `CallTrouble.error`가 정한다: 한도(`limitReached`)와 혼잡·연결 문제(`busy`)는 줄 전체가 기다렸다가 같은 호출을 다시 하므로 문단이 실패로 남지 않는다. 다른 이유는 한 번 더 해 보고 `errorDetail`에 적으며, 묶음 5개가 연달아 실패하면 그 논문을 멈추고 나머지는 번역 전으로 둔다.
 - `CallTrouble`에는 CLI의 오류 문구만 넘긴다. Codex는 실패할 때 프롬프트(논문 글)까지 stderr에 찍으므로 마지막 `ERROR:` 줄만 읽는다.
@@ -137,6 +137,7 @@ docs/readme/             README의 그림 (draw.py가 영어판과 한국어판(
 - 질문의 답은 모델에게 맡긴다. `AskPrompt.system`에 길이나 형식 제한을 넣지 않는다(사용자가 연구에 쓰므로 모델의 답을 그대로 받기로 정했다). 남기는 것은 "아는 것과 추측을 구분", "용어를 풀어 쓰고 지어낸 말로 줄이지 않기", 글 속 지시를 따르지 않기뿐이다.
 - Codex는 `--ignore-user-config`를 줘도 `~/.codex/AGENTS.md`를 읽는다. 질문용 폴더의 `AGENTS.md`(`AskPrompt.codexFolderRules`)와 `model_instructions_file`을 빼면 막연한 질문에 답 대신 인터뷰를 시작한다.
 - 답을 그리는 `chat.js`를 고치면 답 속의 글은 믿지 않는다: HTML은 글자로, 그림은 막고, 링크는 http(s)와 mailto만. 앱이 보내는 대화는 열쇠 순서를 고정한 JSON이어야 한다(바뀐 말만 다시 그리므로, 순서가 흔들리면 고른 글이 풀린다).
+- 페이지나 논문에서 나온 주소는 `OutsideLink.opens`가 받아들인 것(http, https, mailto)만 `NSWorkspace`에 넘긴다. 웹 페이지 모드의 페이지는 남의 스크립트를 그대로 돌리고, 스크립트는 누르지 않고도 링크를 누르거나 창을 열 수 있다. 밖에서 온 페이지를 띄우는 웹 뷰의 대리자는 이동(`decidePolicyFor navigationAction`)을 직접 판단한다: 판단하는 메서드가 없으면 WebKit이 띄울 수 없는 주소(다른 앱의 스킴)를 시스템에 넘긴다. 화면 밖에서 읽는 `WebPageSession`은 `OutsideLink.loads`가 아닌 것을 모두 거절한다. 내려받는 파일의 이름은 `OutsideLink.fileName`으로 정한다.
 - 회사 로고(`Logos/`)는 배포된 원본을 쓰고 모양과 색을 바꾸지 않는다. 받은 곳을 `Logos/README.md`에 적는다.
 - 질문의 모델·effort 카드를 고치면 `PAPERLENS_UI_ASKCHOICE=<가짜 claude>`(+ `PAPERLENS_UI_PROBE`)로 띄워 `ask.txt`(목록, 고른 결과)와 그림을 본다. 가짜 claude는 받은 인자를 적어 두게 만든다. 답 화면을 고치면 `PAPERLENS_UI_CHAT=<긴 답을 조금씩 보내는 가짜 claude>`로 띄워 `chat.txt`와 그림을 본다.
 - 메모·질문의 색을 고치면 `PAPERLENS_UI_MARKS=1`(+ `PAPERLENS_UI_PROBE=<폴더>`, `PAPERLENS_UI_PICK=<논문 id>`, `PAPERLENS_UI_THEME`, `PAPERLENS_UI_FONT`, 한 가지만 하려면 `PAPERLENS_UI_DO=right|click|overlap`)로 띄워 `marks.txt`와 그림을 본다. 글을 끌어 고르고, 메모를 만들고, 다시 열고, 색칠된 글자를 누르는 것까지 한다. arXiv 논문, 레이아웃 PDF, 웹 페이지를 모두 본다. 실행 파일을 바로 띄워도 되고 창은 뒤에 남는다.

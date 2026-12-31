@@ -119,7 +119,7 @@ final class ChatController: NSObject {
         case "save": onSave(id)
         case "signIn": onSignIn(id)
         case "open":
-            if let url = (message["url"] as? String).flatMap(URL.init(string:)), ["http", "https", "mailto"].contains(url.scheme?.lowercased()) { NSWorkspace.shared.open(url) }
+            if let url = (message["url"] as? String).flatMap(URL.init(string:)), OutsideLink.opens(url) { NSWorkspace.shared.open(url) }
         default: break
         }
     }

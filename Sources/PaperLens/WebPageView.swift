@@ -32,6 +32,8 @@ struct WebPageView: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
+        // A page gets another window only after a click. On macOS its scripts may open one by themselves unless this is off.
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
         config.userContentController.add(WeakMessageHandler(context.coordinator), name: "paperlens")
         let view = PageWebView(frame: .zero, configuration: config)
         view.navigationDelegate = context.coordinator
@@ -271,14 +273,15 @@ struct WebPageView: NSViewRepresentable {
             if bare(target) == bare(pageURL) || bare(target) == bare(webView.url ?? pageURL) {
                 decisionHandler(.allow)
             } else {
-                NSWorkspace.shared.open(target)
+                // The page's script can click a link too, so the address is checked, not the click.
+                if OutsideLink.opens(target) { NSWorkspace.shared.open(target) }
                 decisionHandler(.cancel)
             }
         }
 
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                      for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-            if let target = action.request.url { NSWorkspace.shared.open(target) }
+            if let target = action.request.url, OutsideLink.opens(target) { NSWorkspace.shared.open(target) }
             return nil
         }
     }

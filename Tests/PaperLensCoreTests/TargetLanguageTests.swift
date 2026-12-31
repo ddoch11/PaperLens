@@ -128,6 +128,17 @@ final class TargetLanguageTests: XCTestCase {
         XCTAssertTrue(high.environment.isEmpty)
     }
 
+    /// What is translated and asked about comes from outside. Neither call gets the user's settings, hooks or MCP servers.
+    func testClaudeCallsLeaveTheUsersSetupOut() {
+        let translate = ClaudeCLIProvider(model: "m").arguments(instructions: "i", schema: "s")
+        let ask = AskAgent.claude.invocation(system: "s", prompt: "p", session: nil, model: nil, effort: nil).arguments
+        for args in [translate, ask] {
+            XCTAssertEqual(args.firstIndex(of: "--tools").map { args[$0 + 1] }, "")
+            XCTAssertEqual(args.firstIndex(of: "--setting-sources").map { args[$0 + 1] }, "project")
+            XCTAssertTrue(args.contains("--strict-mcp-config"))
+        }
+    }
+
     func testFigureNamesInOtherLanguages() {
         for (caption, label) in [("図3 概要", "Figure 3"), ("图 2：结果", "Figure 2"), ("Abbildung 4: x", "Figure 4"), ("Figura 1. x", "Figure 1"), ("그림 5. x", "Figure 5"), ("Figure 6: x", "Figure 6")] {
             XCTAssertEqual(PagePicture.label(of: caption), label)

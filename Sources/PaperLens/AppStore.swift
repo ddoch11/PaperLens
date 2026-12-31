@@ -519,7 +519,7 @@ final class AppStore: ObservableObject {
                 guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true else {
                     throw URLError(.badServerResponse)
                 }
-                let name = url.lastPathComponent.isEmpty ? "paper.pdf" : url.lastPathComponent
+                let name = OutsideLink.fileName(of: url, or: "paper.pdf")
                 let folder = FileManager.default.temporaryDirectory.appendingPathComponent("paperlens-download-\(UUID().uuidString)", isDirectory: true)
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 let target = folder.appendingPathComponent(name)

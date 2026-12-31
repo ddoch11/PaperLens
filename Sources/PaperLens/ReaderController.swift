@@ -172,7 +172,7 @@ extension ReaderController: WKNavigationDelegate {
                              decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         // Open external links in the default browser; keep file: navigation inside.
         if navigationAction.navigationType == .linkActivated, let url = navigationAction.request.url, !url.isFileURL {
-            Task { @MainActor in NSWorkspace.shared.open(url) }
+            if OutsideLink.opens(url) { Task { @MainActor in NSWorkspace.shared.open(url) } }
             decisionHandler(.cancel)
             return
         }

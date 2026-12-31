@@ -164,6 +164,12 @@ public final class WebPageSession: NSObject, WKNavigationDelegate {
         c.resume(with: result)
     }
 
+    /// Nothing a page asks for leaves this view. Without an answer here WebKit passes an address it cannot load itself on to the system.
+    public func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard let url = navigationAction.request.url else { return .allow }
+        return OutsideLink.loads(url) ? .allow : .cancel
+    }
+
     /// A page that does not exist is not a paper. (403 and 503 are let through: some sites answer with them
     /// first and show the content after a check.)
     public func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {

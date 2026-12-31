@@ -1,6 +1,7 @@
 import Foundation
 
-/// Calls the Claude Code CLI: `claude -p --output-format json --json-schema ... --system-prompt ... --tools ""`.
+/// Calls the Claude Code CLI: `claude -p --output-format json --json-schema ... --system-prompt ... --tools ""`,
+/// with nothing of the user's own setup (`--setting-sources project --strict-mcp-config`).
 public struct ClaudeCLIProvider: TranslationProvider {
     public let id = "claude-cli"
     public let displayName = "Claude CLI"
@@ -41,6 +42,8 @@ public struct ClaudeCLIProvider: TranslationProvider {
         let exe = try executable()
         // No --bare: it skips keychain reads, so subscription (OAuth) auth fails. Instead trim the
         // context: own system prompt, no tools, empty working directory (no CLAUDE.md discovery).
+        // No user settings, hooks or MCP servers either, as for questions (`AskAgent`): the text to translate
+        // comes from outside, and `--tools ""` turns off the built-in tools only.
         let args = arguments(instructions: instructions, schema: schema)
 
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("paperlens-claude", isDirectory: true)
@@ -62,7 +65,7 @@ public struct ClaudeCLIProvider: TranslationProvider {
 
     func arguments(instructions: String, schema: String) -> [String] {
         var args = ["-p", "--output-format", "json", "--json-schema", schema,
-                    "--no-session-persistence", "--tools", "",
+                    "--no-session-persistence", "--tools", "", "--setting-sources", "project", "--strict-mcp-config",
                     "--system-prompt", instructions]
         if let model, !model.isEmpty { args += ["--model", model] }
         if thinks { args += ["--effort", effort] }
