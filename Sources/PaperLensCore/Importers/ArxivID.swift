@@ -31,6 +31,25 @@ public struct ArxivID: Hashable, Sendable, CustomStringConvertible {
         return nil
     }
 
+    /// The paper behind a link of a site that shows arXiv papers under their number: its DOI, Hugging Face, alphaXiv.
+    /// The page itself has only the abstract, or the PDF in a viewer of its own. nil for any other page.
+    public init?(link: URL) {
+        guard let host = link.host?.lowercased() else { return nil }
+        let path = link.path
+        for (site, folders) in [("doi.org", ["/10.48550/arxiv."]), ("huggingface.co", ["/papers/"]), ("alphaxiv.org", ["/abs/", "/overview/", "/pdf/", "/html/"])]
+        where host == site || host.hasSuffix("." + site) {
+            guard let folder = folders.first(where: { path.lowercased().hasPrefix($0) }) else { return nil }
+            var number = path.dropFirst(folder.count)
+            if number.hasSuffix("/") { number.removeLast() }
+            if number.lowercased().hasSuffix(".pdf") { number.removeLast(4) }
+            // The whole rest: "/papers/date/2026-01-01" is a list.
+            guard let id = ArxivID(parsing: String(number)), id.description == number else { return nil }
+            self = id
+            return
+        }
+        return nil
+    }
+
     public var description: String { version.map { "\(base)v\($0)" } ?? base }
 
     public var absURL: URL { URL(string: "https://arxiv.org/abs/\(description)")! }

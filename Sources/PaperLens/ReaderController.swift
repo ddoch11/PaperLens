@@ -30,6 +30,7 @@ final class ReaderController: NSObject, ObservableObject {
     private var pendingLoad: String?
     private var marksJSON = "[]"
     private var followUp = false
+    private var translating = false
     private var bookmark: BookmarkLine?
     private let handler = MessageProxy()
 
@@ -68,6 +69,7 @@ final class ReaderController: NSObject, ObservableObject {
         let js = "window.PaperLens.load(\(json), \(options)); window.PaperLens.setMarks(\(marksJSON)); window.PaperLens.setFollowUp(\(followUp));"
             // A paper opens where it was left.
             + " window.PaperLens.setBookmark(\(BookmarkLine.json(bookmark)), \(bookmark?.finished == false));"
+            + " window.PaperLens.setTranslating(\(translating));"
         if pageLoaded { run(js) } else { pendingLoad = js }
     }
 
@@ -82,6 +84,7 @@ final class ReaderController: NSObject, ObservableObject {
     func setFontSize(_ px: Int) { run("window.PaperLens.setFontSize(\(px));") }
     func setFont(_ font: String) { run("window.PaperLens.setFont(\(jsString(font)));") }
     func setTheme(_ theme: String) { run("window.PaperLens.setTheme(\(jsString(theme)));") }
+    func setTranslating(_ on: Bool) { translating = on; run("window.PaperLens.setTranslating(\(on));") }
     func setImagesComing(_ on: Bool) { run("window.PaperLens.setImagesComing(\(on));") }
     func setMarks(_ json: String) { marksJSON = json; run("window.PaperLens.setMarks(\(json));") }
     /// A conversation is open in the panel: the menu at a selection offers to add it there.

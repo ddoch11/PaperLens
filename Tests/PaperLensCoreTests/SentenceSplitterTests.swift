@@ -49,4 +49,18 @@ final class ArxivIDTests: XCTestCase {
         XCTAssertEqual(ArxivID(parsing: "hep-th/9901001")?.base, "hep-th/9901001")
         XCTAssertNil(ArxivID(parsing: "not an id"))
     }
+
+    func testSitesThatShowArxivPapers() {
+        func id(_ link: String) -> String? { URL(string: link).flatMap(ArxivID.init(link:))?.description }
+        XCTAssertEqual(id("https://doi.org/10.48550/arXiv.1706.03762"), "1706.03762")
+        XCTAssertEqual(id("https://dx.doi.org/10.48550/ARXIV.hep-th/9901001"), "hep-th/9901001")
+        XCTAssertEqual(id("https://huggingface.co/papers/2005.08100"), "2005.08100")
+        XCTAssertEqual(id("https://www.alphaxiv.org/abs/2508.08435v2"), "2508.08435v2")
+        XCTAssertEqual(id("https://www.alphaxiv.org/overview/2508.08435/"), "2508.08435")
+        XCTAssertEqual(id("https://www.alphaxiv.org/pdf/2508.08435.pdf"), "2508.08435")
+        for other in ["https://doi.org/10.1145/3292500.3330701", "https://huggingface.co/papers", "https://huggingface.co/papers/date/2026-01-01", "https://huggingface.co/blog/2005.08100",
+                      "https://huggingface.co/papers/2005.08100/community", "https://example.com/abs/2005.08100", "https://nothuggingface.co/papers/2005.08100", "https://www.alphaxiv.org/explore"] {
+            XCTAssertNil(id(other), other)
+        }
+    }
 }

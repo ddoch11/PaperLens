@@ -58,6 +58,7 @@ final class AppStore: ObservableObject {
     /// What is selected in the text can be added to the conversation in the panel.
     var followUp = false
     var followWatch: AnyCancellable?
+    private var translatingWatch: AnyCancellable?
     let search = LibrarySearch()
     var notesCache: [String: PaperNotes] = [:]
     /// Bumped on every change to notes, so views holding highlights refresh.
@@ -180,6 +181,8 @@ final class AppStore: ObservableObject {
             reader.loadPage(readerDirectory: readerDirectory, readAccess: rootDirectory)
             connectChat()
             watchConversation()
+            translatingWatch = Publishers.CombineLatest($activeTaskIDs, $selectedID).map { active, id in id.map(active.contains) ?? false }.removeDuplicates()
+                .sink { [weak self] in self?.reader.setTranslating($0) }
             chat.load(reader: readerDirectory)
         }
         // Any paper left "translating" by a previous run is just pending now.
@@ -681,6 +684,7 @@ final class AppStore: ObservableObject {
             return
         }
         let web = URL(string: trimmed).flatMap { ["http", "https"].contains($0.scheme?.lowercased() ?? "") && $0.host != nil ? $0 : nil }
+        if let id = web.flatMap(ArxivID.init(link:)) { addArxiv(id, localPDF: nil, how); return }
         let isArxivHost = web?.host?.lowercased().hasSuffix("arxiv.org") ?? false
         if let web, !isArxivHost {
             // Any other link: a PDF file is downloaded, a page is translated in place.

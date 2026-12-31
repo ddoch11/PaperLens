@@ -93,6 +93,7 @@ docs/readme/             README의 그림 (draw.py가 영어판과 한국어판(
 - 레이아웃 PDF의 그림 자리 규칙(`LayoutFigures`)을 바꾸면 `paperlens-cli layout-figures <논문 폴더> -o <폴더>`로 오려 낸 그림을 모두 눈으로 본다. 본문 줄, 머리글, 옆 단 글자가 섞이기 쉽다.
 - 본문과 그림·표 속 글은 `LayoutExtractor.isRunningText`가 가른다. 그림 속 글이 되면 번역되지 않고 영어로 남으므로, 규칙을 바꾸면 `layout.json`에서 `role`이 `figure`인데 본문 크기에 낱말이 여덟 개가 넘는 블록을 모두 읽어 본다. PDFKit은 PDF에 박힌 글꼴의 이름을 대개 모른다(Helvetica라고 한다). 코드는 이름이 아니라 "폭 ÷ 글자 수"가 줄마다 같은지로 가린다(`PageLayout.code`).
 - SVG 그림의 복사·PNG·PDF는 화면 밖 웹 페이지로 그린다(`FigureRender`). AppKit으로 SVG를 읽으면 TikZ 그림의 글자가 사라진다.
+- 번역이 없는 문단은 `pending`이지만 기다리는 중이라는 뜻은 아니다. "번역 중"은 앱이 `setTranslating`으로 알릴 때만 보인다.
 - 책갈피는 문단 id로 `notes.json`에 남고(`PaperNotes.bookmark`), 화면마다 따로 그린다. 읽기 화면은 줄 사이에 끼운 요소, 웹 페이지는 `<body>` 밖에 얹은 층(사이트의 글을 건드리지 않게), 레이아웃 PDF는 `.stamp` 주석이다(`.highlight`는 `draw`를 부르지 않는다). 웹에서 자리를 내는 여백(`data-pl-room`)은 실제로 늘어난 높이를 재어 뺀다. 사이트마다 원래 여백이 달라 정해 둔 값을 빼면 선이 글과 겹친다.
 - SwiftUI는 메뉴를 열 때만 항목의 켜짐·꺼짐을 고친다. 그래서 ⌘ 키를 누를 때마다 `keepShortcutsCurrent()`(PaperLensApp)가 메뉴를 먼저 새로 고친다. 이것을 빼면 앱을 켠 뒤 메뉴를 한 번 열기 전까지 ⌘F 같은 단축키가 듣지 않는다.
 - 메모와 질문은 고른 글자만 칠한다. 문장 전체를 칠하지 않는다. `NotePiece`(문단 id, 고른 쪽 `ko`/`src`, 글자, 바로 앞 24자)를 `notes.json`에 적고, 화면마다 공백과 붙임표를 뺀 글자로 다시 찾는다. 찾는 규칙은 `marks.js`의 `find`와 `NotePiece.find`가 같아야 한다(`PaperNotesTests`가 둘을 견준다). 고르지 않은 언어 쪽 문장은 칠하지 않고, 고른 글자가 화면에 없을 때만(번역만 보기, 다시 번역된 뒤) 그 문장에 점선을 긋는다. 0.0.5까지의 메모는 `pieces`가 없으므로 `quote`를 양쪽에서 찾는다.

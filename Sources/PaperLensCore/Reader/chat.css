@@ -1,13 +1,13 @@
 /* The questions of a paper and their answers (right panel). Colours repeat Theme.swift. */
 :root {
   --card: #ffffff; --fg: #161616; --fg2: #404040; --muted: #666666; --subtle: #757575; --line: rgba(0,0,0,.09); --hover: rgba(0,0,0,.045);
-  --pill: #f0f0f1; --code: #f5f5f6; --accent: #2563eb; --ask: #8573b5; --warn: #b45f06;
+  --pill: #f0f0f1; --code: #f5f5f6; --accent: #2563eb; --ask: #8573b5; --warn: #b45f06; --edge: rgba(0,0,0,.13);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --card: #1f1f20; --fg: #f4f4f5; --fg2: #cfcfd2; --muted: #a0a0a6; --subtle: #8b8b92; --line: rgba(255,255,255,.1); --hover: rgba(255,255,255,.07);
-    --pill: #2b2b2d; --code: #2a2a2c; --accent: #6ea2ff; --ask: #b9a8e6; --warn: #fbbf24;
+    --pill: #2b2b2d; --code: #2a2a2c; --accent: #6ea2ff; --ask: #b9a8e6; --warn: #fbbf24; --edge: rgba(0,0,0,.5);
     color-scheme: dark;
   }
 }
@@ -77,6 +77,14 @@ button { font: inherit; color: inherit; }
 .md th { font-weight: 600; color: var(--fg2); }
 .md .katex { font-size: 1.1em; }
 .md .display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+/* What is wider than the answer has a shade at the side where it goes on. The first two layers lie on the content and cover it at the ends. */
+.md .table, .md .display {
+  background:
+    linear-gradient(to right, var(--card) 30%, transparent) 0 0 / 42px 100% no-repeat local,
+    linear-gradient(to left, var(--card) 30%, transparent) 100% 0 / 42px 100% no-repeat local,
+    linear-gradient(to right, var(--edge), transparent) 1px 0 / 14px 100% no-repeat scroll,
+    linear-gradient(to left, var(--edge), transparent) calc(100% - 1px) 0 / 14px 100% no-repeat scroll;
+}
 .md .display .katex-display { margin: .2em 0; }
 .md input[type=checkbox] { margin: 0 .4em 0 0; }
 

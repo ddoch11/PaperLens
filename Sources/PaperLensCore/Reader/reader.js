@@ -1019,7 +1019,7 @@
     MODES.forEach(function (m) { html.classList.toggle('pl-mode-' + m, m === mode); });
     state.mode = mode;
     clearHighlight();
-    if (mode === 'compare') fillPairs();
+    if (mode === 'compare') fillPairs(); else fitPairs();
   }
 
   function applyTheme(theme) {
@@ -1261,6 +1261,9 @@
     },
 
     /// Missing pictures are being downloaded (true), or that is over (false): looks for their files again.
+    // A translation is running: only then do the paragraphs without one say so.
+    setTranslating: function (on) { document.documentElement.classList.toggle('pl-translating', !!on); },
+
     setImagesComing: function (on) {
       state.imagesComing = !!on;
       document.querySelectorAll('.pl-img-missing').forEach(function (btn) {

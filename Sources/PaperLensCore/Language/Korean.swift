@@ -67,7 +67,7 @@ extension UILanguage {
         "No paragraphs have failed": "실패한 문단이 없습니다",
         "default": "기본",
         "Nothing left to translate": "번역할 문단이 없습니다",
-        "Translating %1{paragraph} in %2{batch}": "번역 시작: %1문단, %2배치",
+        "Translating %1{paragraph} in %2{batch}": "번역 시작: %1문단을 %2번에 나눠 보냅니다",
         "Call failed: %1": "호출 실패: %1",
         "Call failed": "호출 실패",
         "%1{paragraph}": "문단 %1개",

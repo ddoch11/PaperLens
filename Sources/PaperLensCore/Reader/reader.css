@@ -384,6 +384,7 @@ body {
   color: var(--pl-muted);
   background: var(--pl-bg);
 }
+html:not(.pl-translating) .pl-badge-pending { display: none; }
 .pl-badge-failed { color: var(--pl-danger); border-color: color-mix(in srgb, var(--pl-danger) 35%, transparent); background: var(--pl-danger-bg); }
 .pl-retry {
   margin-left: 0.4em;
@@ -446,7 +447,7 @@ button:focus-visible, .pl-table-scroll:focus-visible {
 .pl-figure { margin: 1.6em 0 1.8em; }
 .pl-fig-imgs {
   display: flex;
-  flex-wrap: wrap;
+  flex-flow: row wrap;   /* it is a .pl-row, too, and those are columns */
   justify-content: center;
   align-items: flex-end;
   gap: 12px;
@@ -499,6 +500,24 @@ button:focus-visible, .pl-table-scroll:focus-visible {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   padding: 2px 0 6px;
+}
+/* A table that is wider than the text takes the margins, too. */
+.pl-mode-translation .pl-table-scroll {
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
+  width: fit-content;
+  min-width: 100%;
+  max-width: calc(var(--pl-sheet, 100vw) - 48px);
+}
+/* What does not fit even then has a shade at the side where it goes on. The first two layers lie on the content and
+   cover the shade at its ends. */
+.pl-table-scroll, .pl-eq-math {
+  background:
+    linear-gradient(to right, var(--pl-bg) 30%, transparent) 0 0 / 48px 100% no-repeat local,
+    linear-gradient(to left, var(--pl-bg) 30%, transparent) 100% 0 / 48px 100% no-repeat local,
+    linear-gradient(to right, var(--pl-edge), transparent) 1px 0 / 16px 100% no-repeat scroll,
+    linear-gradient(to left, var(--pl-edge), transparent) calc(100% - 1px) 0 / 16px 100% no-repeat scroll;
 }
 .pl-table-scroll table {
   border-collapse: collapse;

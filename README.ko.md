@@ -197,9 +197,9 @@
 ## 4&ensp;Inputs
 
 <details>
-<summary><b>arXiv.</b> A link or a number is enough. Sections, equations, figures and tables come from the HTML edition, and you can start reading while the rest is still being translated.</summary>
+<summary><b>arXiv.</b> A link or a number is enough, also a DOI, Hugging Face or alphaXiv link. Sections, equations, figures and tables come from the HTML edition, and you can start reading while the rest is still being translated.</summary>
 
-> **arXiv 논문.** <kbd>⌘N</kbd>을 누르고 링크나 번호를 넣습니다. arXiv HTML에서 절, 수식, 그림, 표를 그대로 가져옵니다. 가져오기가 끝나면 번역이 자동으로 시작되고, 번역된 문단부터 읽을 수 있습니다.
+> **arXiv 논문.** <kbd>⌘N</kbd>을 누르고 링크나 번호를 넣습니다. DOI, Hugging Face, alphaXiv 주소도 됩니다. arXiv HTML에서 절, 수식, 그림, 표를 그대로 가져옵니다. 가져오기가 끝나면 번역이 자동으로 시작되고, 번역된 문단부터 읽을 수 있습니다.
 
 </details>
 

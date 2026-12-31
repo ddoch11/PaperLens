@@ -183,7 +183,7 @@ The translating is done by the `claude` or `codex` command on your own Mac, unde
 ## 4&ensp;Inputs
 
 <details>
-<summary><b>arXiv.</b> A link or an ID is enough. Sections, equations, figures and tables come from the HTML edition, and you can start reading while the rest is still being translated.</summary>
+<summary><b>arXiv.</b> A link or an ID is enough, also a DOI, Hugging Face or alphaXiv link. Sections, equations, figures and tables come from the HTML edition, and you can start reading while the rest is still being translated.</summary>
 
 > Press <kbd>⌘N</kbd> and paste it. The translation starts by itself, and each paragraph appears as soon as it is done.
 
