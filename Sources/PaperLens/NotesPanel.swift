@@ -115,7 +115,9 @@ struct MemoCard: View {
     let active: Bool
     @State private var text = ""
     @State private var over = false
-    @FocusState private var editing: Bool
+    @State private var editing = false
+    /// The field shall take the keyboard.
+    @State private var begin = false
     /// A kept answer: all of it is shown; its text is being edited.
     @State private var open = false
     @State private var raw = false
@@ -136,7 +138,7 @@ struct MemoCard: View {
                 Text(memo.updatedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: UILanguage.current.locale))).font(.system(size: 11.5)).foregroundStyle(PL.subtle)
                 Spacer()
                 if drawn {
-                    Button { raw = true; DispatchQueue.main.async { editing = true } } label: { Label(L("Edit note"), systemImage: "pencil") }
+                    Button { raw = true; begin = true } label: { Label(L("Edit note"), systemImage: "pencil") }
                         .buttonStyle(IconStyle(size: 24)).foregroundStyle(PL.subtle).help(L("Edit note"))
                         .opacity(over || active ? 1 : 0.45)
                 }
@@ -155,24 +157,18 @@ struct MemoCard: View {
         .animation(.easeOut(duration: 0.15), value: active)
         .onAppear {
             text = memo.text
-            if focused { editing = true; store.panel.focusMemoID = nil }
+            if focused { begin = true; store.panel.focusMemoID = nil }
         }
         .onChange(of: memo.text) { _, new in if !editing { text = new } }
-        .onChange(of: focused) { _, now in if now { editing = true; store.panel.focusMemoID = nil } }
+        .onChange(of: focused) { _, now in if now { begin = true; store.panel.focusMemoID = nil } }
         .onDisappear { store.updateMemo(memo.id, text: text) }
     }
 
     private var field: some View {
-        TextField("", text: $text, prompt: Text(L("Note")).foregroundStyle(PL.subtle), axis: .vertical)
-            .textFieldStyle(.plain)
-            .font(.system(size: 13.5))
-            .lineSpacing(4)
-            .foregroundStyle(PL.text)
-            .lineLimit(1...40)
-            .focused($editing)
-            .onChange(of: editing) { _, now in
-                if now { store.openMemo(memo) } else { store.updateMemo(memo.id, text: text); raw = false }
-            }
+        NoteField(text: $text, prompt: L("Note"), begin: begin) { now in
+            editing = now
+            if now { begin = false; store.openMemo(memo) } else { store.updateMemo(memo.id, text: text); raw = false }
+        }
     }
 
     /// A kept answer is long and has marks in it: it is shown drawn and folded, and edited as it is written.

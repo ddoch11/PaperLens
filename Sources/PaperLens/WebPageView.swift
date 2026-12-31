@@ -260,6 +260,8 @@ struct WebPageView: NSViewRepresentable {
         /// Links that leave the page open in the default browser; the reader stays on the paper.
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            // A file dropped on the page becomes a paper, as in the list, instead of taking the page's place.
+            if let file = action.request.url, file.isFileURL { AppStore.shared.addPaper(file.path); decisionHandler(.cancel); return }
             guard action.navigationType == .linkActivated, let target = action.request.url, let pageURL else {
                 decisionHandler(.allow); return
             }

@@ -7,6 +7,12 @@ extension AppStore {
     /// Whether there is a place to save to: "only in the app" has none.
     var savesFiles: Bool { settings.plainFolder != nil || settings.vaultConfig != nil }
 
+    /// The copy in the plain folder, when it is still there.
+    func savedCopy(of entry: LibraryEntry) -> URL? {
+        guard let path = entry.filesPath, let copy = settings.plainFolder?.appendingPathComponent(path), FileManager.default.fileExists(atPath: copy.path) else { return nil }
+        return copy
+    }
+
     /// The button and the menu items say where the files go.
     var saveLabel: String { settings.keepFiles == "obsidian" ? L("Save to Obsidian") : L("Save to Folder") }
 

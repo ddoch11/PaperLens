@@ -170,13 +170,14 @@ extension ReaderController: WKNavigationDelegate {
 
     nonisolated func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                              decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        // Open external links in the default browser; keep file: navigation inside.
-        if navigationAction.navigationType == .linkActivated, let url = navigationAction.request.url, !url.isFileURL {
-            Task { @MainActor in NSWorkspace.shared.open(url) }
-            decisionHandler(.cancel)
-            return
+        guard let url = navigationAction.request.url, url.lastPathComponent != "reader.html" else { decisionHandler(.allow); return }
+        // Nothing but its own page is shown here: after anything else no paper could be shown any more.
+        // Links open in the default browser. What is dropped on the page becomes a paper, as in the list.
+        let clicked = navigationAction.navigationType == .linkActivated
+        Task { @MainActor in
+            if !clicked { AppStore.shared.addPaper(url.isFileURL ? url.path : url.absoluteString) } else if !url.isFileURL { NSWorkspace.shared.open(url) }
         }
-        decisionHandler(.allow)
+        decisionHandler(.cancel)
     }
 }
 

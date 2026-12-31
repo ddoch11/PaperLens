@@ -103,15 +103,20 @@ extension AppStore {
         return name.isEmpty ? nil : name
     }
 
-    /// Deleting a paper also deletes its memos and questions: ask first when there are any.
+    /// Deleting a paper also deletes what was made of it, and nothing brings that back: ask first when there is any.
     func confirmRemove(_ id: String) {
         guard let entry = entry(id) else { return }
         let count = noteCounts[id] ?? NoteCount()
-        if !count.isEmpty {
+        let film = films.job?.paper == id || FileManager.default.fileExists(atPath: SummaryFilm.file(in: directory(for: entry)).path)
+        let made = [entry.done > 0 ? L("translation of \(entry.done, "paragraph")") : nil, film ? L("summary video") : nil,
+                    count.memos > 0 ? L("\(count.memos, "note")") : nil, count.questions > 0 ? L("\(count.questions, "question")") : nil]
+            // The window is narrow: a line ends between two of them, not inside one.
+            .compactMap { $0?.replacingOccurrences(of: " ", with: "\u{A0}") }
+        if !made.isEmpty {
             let alert = NSAlert()
             alert.alertStyle = .warning
             alert.messageText = L("Delete \"\(entry.title)\"?")
-            alert.informativeText = L("\(count.memos, "note") and \(count.questions, "question") on this paper will be deleted too.")
+            alert.informativeText = L("This will be deleted too: \(made.joined(separator: ", "))") + (savedCopy(of: entry) == nil ? "" : "\n" + L("The copy in your folder stays."))
             alert.addButton(withTitle: L("Delete"))
             alert.addButton(withTitle: L("Cancel"))
             guard alert.runModal() == .alertFirstButtonReturn else { return }

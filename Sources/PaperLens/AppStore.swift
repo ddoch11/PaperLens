@@ -1058,8 +1058,7 @@ final class AppStore: ObservableObject {
     func revealSelected() {
         guard let entry = selectedEntry else { return }
         // The copy made for people, when there is one; else the app's own files.
-        let copy = entry.filesPath.flatMap { path in settings.plainFolder?.appendingPathComponent(path) }
-        NSWorkspace.shared.activateFileViewerSelecting([copy.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil } ?? directory(for: entry)])
+        NSWorkspace.shared.activateFileViewerSelecting([savedCopy(of: entry) ?? directory(for: entry)])
     }
 
     func remove(_ id: String) {

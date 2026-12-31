@@ -101,7 +101,8 @@ struct FindBar: View {
         .shadow(color: .black.opacity(0.12), radius: 12, y: 5)
         .padding(12)
         .onExitCommand { store.closeFind() }
-        .onAppear { focused = true }
+        // A moment later: with accessibility on (VoiceOver), the list would keep the keyboard.
+        .onAppear { DispatchQueue.main.async { focused = true } }
         .onChange(of: store.findFocusToken) { focused = true }
     }
 }
