@@ -143,7 +143,9 @@ public final class FilmMaker {
             try Task.checkCancellation()
             log.append("review skipped: \(error.localizedDescription)")
         }
-        return (board, model)
+        // Parts of figures are given by eye. Now that the script stands, their frames go to where they cut through nothing.
+        let written = board
+        return (await Task.detached { written.framed(by: pictures) }.value, model)
     }
 
     private final class Counter: @unchecked Sendable {

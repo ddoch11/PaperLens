@@ -30,7 +30,7 @@ public struct Storyboard: Codable, Hashable, Sendable {
         public var tts: String
         public var show: [Key]?
         public var focus: [Key]?
-        /// The part of the figure to go to: [x0, y0, x1, y1], each 0...1 from the upper left corner.
+        /// The part of the figure to go to: [x0, y0, x1, y1], each 0...1 from the upper left corner. The agent gives it by eye, `framed` puts it right.
         public var zoom: [Double]?
 
         public init(sub: String, tts: String, show: [Key]? = nil, focus: [Key]? = nil, zoom: [Double]? = nil) {
@@ -242,9 +242,10 @@ public extension Storyboard {
         ([paper.title.text, paper.meta.published ?? "", paper.arxivId ?? ""] + paper.authors).joined(separator: "\n") + "\n" + AskPrompt.paperText(paper, around: nil, limit: .max, cells: .max)
     }
 
+    /// A comma belongs to a number when three digits follow it: "2,048" is one number, "[3,1]" are two.
     internal static func numbers(in text: String) -> Set<Double> {
         var out = Set<Double>()
-        for m in text.matches(of: #/\d[\d,]*(?:\.\d+)?/#) { if let v = Double(m.output.replacing(",", with: "")) { out.insert(v) } }
+        for m in text.matches(of: #/(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.\d+)?/#) { if let v = Double(m.output.replacing(",", with: "")) { out.insert(v) } }
         return out
     }
 
@@ -257,7 +258,15 @@ public extension Storyboard {
 
     /// A caption as it is read on the screen, about as long as it looks.
     internal static func words(_ text: String) -> String {
-        text.replacing(#/\[(?:blue|green|gold|red|purple|teal):/#, with: "").replacing("]", with: "")
+        // The brackets of a mark go, those of a vector stay: "[blue:[0, 1]]".
+        var plain = "", open: [Bool] = [], rest = text[...]
+        while let c = rest.first {
+            if let mark = rest.prefixMatch(of: #/\[(?:blue|green|gold|red|purple|teal):/#) { open.append(true); rest = rest[mark.range.upperBound...]; continue }
+            rest = rest.dropFirst()
+            if c == "[" { open.append(false) } else if c == "]", open.popLast() == true { continue }
+            plain.append(c)
+        }
+        return plain
             .replacing(#/\\[a-zA-Z]+/#, with: "x").replacing(#/[\${}^_]/#, with: "")
     }
 

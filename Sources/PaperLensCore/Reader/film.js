@@ -72,20 +72,48 @@
       complain('수식을 그릴 수 없다: ' + tex + ' (' + String(e.message).slice(0, 120) + ')');
       into.textContent = tex;
     }
+    return into;
   }
-  /// "[blue:입력]은 $x$다": coloured words and formulas in a line of text.
+  /// "[blue:입력]은 $x$다": coloured words and formulas in a line of text. The colour of a mark that has no end is left out, never its words.
   function rich(into, text) {
-    const re = /\[(blue|green|gold|red|purple|teal):((?:[^\[\]$]|\$[^$]*\$)*)\]|\$([^$]+)\$/g;
+    const re = /\[(blue|green|gold|red|purple|teal):|\$([^$]+)\$/g;
     let last = 0, m;
     text = String(text == null ? '' : text);
     while ((m = re.exec(text))) {
-      if (m.index > last) into.appendChild(document.createTextNode(text.slice(last, m.index)));
-      if (m[1]) rich(el('span', m[1], into), m[2]);
-      else math(m[3], el('span', 'm', into));
+      plain(into, text.slice(last, m.index));
       last = re.lastIndex;
+      if (m[2]) { math(m[2], el('span', 'm', into)); continue; }
+      const end = closing(text, last);
+      if (!end) continue;
+      rich(el('span', m[1], into), text.slice(last, end[0]));
+      last = re.lastIndex = end[1];
     }
-    if (last < text.length) into.appendChild(document.createTextNode(text.slice(last)));
+    plain(into, text.slice(last));
     return into;
+  }
+  /// Where the words of a mark end that begin at `from`, and where the text goes on. There may be brackets among them: "[blue:[0, 1, 0]]",
+  /// "[blue:[0, 1)]", "[blue:$x_{[1]}$]".
+  function closing(text, from) {
+    const open = [];
+    for (let i = from; i < text.length; i++) {
+      const c = text[i];
+      if (c === '$') { const end = text.indexOf('$', i + 1); if (end > 0) i = end; }
+      else if (c === '[' || c === '(') open.push(c);
+      else if (c === ')') open.pop();
+      else if (c === ']') { if (!open.length) return [i, i + 1]; open.pop(); }
+    }
+    // One bracket too few: "[blue:[0, 1, 0]에".
+    const first = text.indexOf(']', from);
+    if (first < 0) return null;
+    return text.slice(from, first).indexOf('[') < 0 ? [first, first + 1] : [first + 1, first + 1];
+  }
+  /// Letters that a font has only as tiny signs ("λₜ") are set as an index.
+  function plain(into, text) {
+    text.split(/([\u00b2\u00b3\u00b9\u02b0-\u02b8\u02e1-\u02e3\u2070-\u207f\u1d2c-\u1d61]+|[\u2080-\u209c\u1d62-\u1d6a\u2c7c]+)/).forEach(function (part, i) {
+      if (!part) return;
+      if (i % 2) el(/^[\u2080-\u209c\u1d62-\u1d6a\u2c7c]/.test(part) ? 'sub' : 'sup', '', into).textContent = part.normalize('NFKC');
+      else into.appendChild(document.createTextNode(part));
+    });
   }
 
   /// A caption: one line, or two that break where the voice takes a breath.
@@ -273,7 +301,7 @@
     stage.style.top = top + 'px'; stage.style.height = h + 'px';
     const camera = el('div', 'camera', stage), plate = f.shared();
     camera.appendChild(plate);
-    const veil = el('div', 'veil', camera), ring = el('i', '', veil);
+    const veil = el('div', 'veil', camera), sides = ['left', 'right', 'top', 'bottom'].map(function (n) { return el('div', 'fade ' + n, stage); }), ring = el('div', 'around', stage);
     const under = el('div', 'under', scene.root);
     under.style.top = (BOTTOM - 28) + 'px';
     under.textContent = paper.of + ' ' + (f.label || '그림');
@@ -283,18 +311,13 @@
     const views = spec.beats.map(function (b) {
       const z = b.zoom;
       if (!z || z.length !== 4) return whole;
-      let x0 = clamp(Math.min(z[0], z[2])) * f.width, x1 = clamp(Math.max(z[0], z[2])) * f.width, y0 = clamp(Math.min(z[1], z[3])) * f.height, y1 = clamp(Math.max(z[1], z[3])) * f.height;
-      // A very small part is bare lines without a word: the window around it is made wider.
-      const small = 0.06 * f.width * f.height / Math.max(1, (x1 - x0) * (y1 - y0));
-      if (small > 1) {
-        const k = Math.sqrt(small), nw = Math.min(f.width, (x1 - x0) * k), nh = Math.min(f.height, (y1 - y0) * k), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-        x0 = Math.min(f.width - nw, Math.max(0, cx - nw / 2)); x1 = x0 + nw; y0 = Math.min(f.height - nh, Math.max(0, cy - nh / 2)); y1 = y0 + nh;
-      }
-      const bw = Math.max(20, x1 - x0), bh = Math.max(20, y1 - y0), pad = 14 / fit;
+      // The sides stand where they cut nothing (FigureFrame.swift).
+      const x0 = Math.min(z[0], z[2]) * f.width, x1 = Math.max(z[0], z[2]) * f.width, y0 = Math.min(z[1], z[3]) * f.height, y1 = Math.max(z[1], z[3]) * f.height;
+      const bw = Math.max(20, x1 - x0), bh = Math.max(20, y1 - y0);
       const s = Math.max(fit, Math.min(w * 0.8 / bw, h * 0.8 / bh, fit * 2.8, f.sharp || 99));
-      // Keeps the paper under the window: no empty ground when the part lies at an edge.
-      const keep = function (c, size, room) { const half = room / s / 2; return size * s <= room ? size / 2 : Math.min(size - half, Math.max(half, c)); };
-      return { x: keep((x0 + x1) / 2, f.width, w), y: keep((y0 + y1) / 2, f.height, h), s: s, on: 1, box: [x0 - pad, y0 - pad, bw + 2 * pad, bh + 2 * pad] };
+      // Keeps the paper under the window, with room for the frame when the part lies at an edge.
+      const keep = function (c, size, room) { const half = room / s / 2, air = 0.01 * size + 14 / s; return (size + 2 * air) * s <= room ? size / 2 : Math.min(size + air - half, Math.max(half - air, c)); };
+      return { x: keep((x0 + x1) / 2, f.width, w), y: keep((y0 + y1) / 2, f.height, h), s: s, on: 1, box: [x0, y0, bw, bh] };
     });
     scene.move(stage, t0 + 0.12);
     scene.move(under, t0 + 0.4);
@@ -307,12 +330,15 @@
       const s = mix(a.s, b.s, p), x = mix(a.x, b.x, p), y = mix(a.y, b.y, p);
       camera.style.transform = 'translate(' + (w / 2 - x * s).toFixed(3) + 'px,' + (h / 2 - y * s).toFixed(3) + 'px) scale(' + s.toFixed(5) + ')';
       const on = mix(a.on, b.on, p), from = a.on ? a : b, to = b.on ? b : a;
-      veil.style.opacity = on.toFixed(4);
+      veil.style.opacity = ring.style.opacity = on.toFixed(4);
       if (on > 0) {
-        const r = from.box.map(function (v, k) { return mix(v, to.box[k], a.on && b.on ? p : 1); });
+        const r = from.box.map(function (v, k) { return mix(v, to.box[k], a.on && b.on ? p : 1); }), left = w / 2 + (r[0] - x) * s, up = h / 2 + (r[1] - y) * s;
         veil.style.left = r[0] + 'px'; veil.style.top = r[1] + 'px'; veil.style.width = r[2] + 'px'; veil.style.height = r[3] + 'px';
-        ring.style.borderWidth = (4 / s) + 'px';
-      }
+        ring.style.left = left + 'px'; ring.style.top = up + 'px'; ring.style.width = (r[2] * s) + 'px'; ring.style.height = (r[3] * s) + 'px';
+        // What the window cuts off fades out, except where the frame itself comes close to its side.
+        const near = clamp((s / fit - 1) / 0.2) * on, gaps = [left, w - left - r[2] * s, up, h - up - r[3] * s];
+        sides.forEach(function (e, k) { e.style.opacity = (near * clamp((gaps[k] - 24) / 40)).toFixed(3); });
+      } else sides.forEach(function (e) { e.style.opacity = 0; });
     });
   };
 
@@ -417,8 +443,11 @@
       let words = null;
       if (g.text) {
         const mid = path.getPointAtLength(length / 2);
-        words = rich(el('div', 'wire-text', scene.root), g.text);
+        words = el('div', 'wire-text', scene.root);
+        rich(el('span', '', words), g.text);
         words.style.left = mid.x + 'px'; words.style.top = (mid.y - (line.flat ? 30 : 0)) + 'px';
+        // On a short way down there is no room for them on the line.
+        if (Math.abs(a.x - b.x) < 2 && Math.abs(end.x - mid.x) < 2 && length < words.offsetHeight + 60) { words.style.left = (mid.x + 16) + 'px'; words.style.transform = 'translate(0, -50%)'; }
         if (line.flat) {
           // Between the boxes when it fits there, else over them.
           words.style.padding = '2px 4px';
@@ -433,7 +462,8 @@
         path.style.strokeDashoffset = (length * (1 - p)).toFixed(2);
         path.style.opacity = p > 0 ? dim : 0;
         head.style.opacity = (clamp((p - 0.8) / 0.2) * dim).toFixed(3);
-        if (words) words.style.opacity = (span(t, from + 0.2, 0.5) * dim).toFixed(3);
+        // Only the words grow pale: the line must not show through behind them.
+        if (words) { words.style.opacity = span(t, from + 0.2, 0.5).toFixed(3); words.firstChild.style.opacity = dim.toFixed(3); }
         // Something travels along the arrow while the place it leads to is spoken of.
         // Twice is enough: what never stops draws the eye away.
         const on = scene.has(kb, t) * p, since = (t - Math.max(from + 0.6, scene.starts[scene.beatAt(t)] + 0.3)) / 1.5, u = since % 1, runs = on > 0.5 && since > 0 && since < 2;
@@ -481,8 +511,10 @@
       [1, -1].forEach(function (side) { const x = a.x + side * (wide + 90); ways.push('M' + (a.x + side * (a.w / 2 + gap)) + ' ' + a.y + ' C' + x + ' ' + a.y + ' ' + x + ' ' + b.y + ' ' + (b.x + side * (b.w / 2 + gap)) + ' ' + b.y); });
       return best(ways);
     }
-    const d = b.x > a.x ? 1 : -1, v = b.y > a.y ? 1 : -1, x0 = a.x + d * (a.w / 2 + gap), x1 = b.x - d * (b.w / 2 + gap), m = (x0 + x1) / 2;
-    const bend = 'M' + x0 + ' ' + a.y + ' C' + m + ' ' + a.y + ' ' + m + ' ' + b.y + ' ' + x1 + ' ' + b.y;
+    const d = b.x > a.x ? 1 : -1, v = b.y > a.y ? 1 : -1, x0 = a.x + d * (a.w / 2 + gap), x1 = b.x - d * (b.w / 2 + gap);
+    // The last bit is straight: the arrow has to point at the box, however steep the bend is.
+    const turned = x1 - d * Math.min(22, Math.max(0, d * (x1 - x0) / 3)), m = (x0 + turned) / 2;
+    const bend = 'M' + x0 + ' ' + a.y + ' C' + m + ' ' + a.y + ' ' + m + ' ' + b.y + ' ' + turned + ' ' + b.y + ' L' + x1 + ' ' + b.y;
     // Out of the top or bottom and then along the other row, or along this row and then into the top or bottom.
     const turnFirst = 'M' + a.x + ' ' + (a.y + v * (a.h / 2 + gap)) + ' C' + a.x + ' ' + b.y + ' ' + (a.x + d * 40) + ' ' + b.y + ' ' + (a.x + d * 150) + ' ' + b.y + ' L' + x1 + ' ' + b.y;
     const turn = d * Math.max(d * x0, d * (b.x - d * 150));
@@ -494,7 +526,7 @@
     const items = spec.bars || [], keys = items.map(function (_, i) { return String(i); }), at = scene.order(keys);
     const top = TOP + 24, room = BOTTOM - 50 - top, step = Math.min(118, room / items.length), h = Math.min(66, step * 0.62), start = top + (room - step * items.length) / 2;
     const most = Math.max.apply(null, items.map(function (b) { return b.value; })) || 1, full = 860;
-    const zero = el('div', 'zero', scene.root), names = items.map(function (b) { const n = rich(el('div', 'name', el('div', 'bar-row', scene.root)), b.label); if (b.hi) n.style.fontWeight = 700; return n; });
+    const zero = el('div', 'zero', scene.root), names = items.map(function (b) { const n = el('div', 'name', el('div', 'bar-row', scene.root)); rich(el('span', '', n), b.label); if (b.hi) n.style.fontWeight = 700; return n; });
     const left = (W - full - 190 + Math.max.apply(null, names.map(function (n) { return n.offsetWidth; }))) / 2;
     zero.style.left = (left - 3) + 'px';
     zero.style.top = (start - 6) + 'px'; zero.style.height = (step * items.length - (step - h) + 12) + 'px';
@@ -506,7 +538,7 @@
       row.style.top = (start + i * step) + 'px'; row.style.height = h + 'px';
       const wide = Math.max(3, full * b.value / most);
       bar.style.width = wide + 'px'; bar.style.background = c;
-      value.textContent = (b.text || (b.value >= 1000 ? b.value.toLocaleString('en-US', { maximumFractionDigits: 6 }) : String(b.value))) + (spec.unit && !b.text ? (/^[%°]/.test(spec.unit) ? '' : ' ') + spec.unit : '');
+      rich(el('span', '', value), (b.text || (b.value >= 1000 ? b.value.toLocaleString('en-US', { maximumFractionDigits: 6 }) : String(b.value))) + (spec.unit && !b.text ? (/^[%°]/.test(spec.unit) ? '' : ' ') + spec.unit : ''));
       value.style.color = b.hi ? c : 'var(--text)';
       scene.move(name, at[keys[i]], function (t) { return scene.level(keys[i], t, 0.4); });
       scene.tracks.push(function (t) {
@@ -516,7 +548,7 @@
       });
     });
     const under = el('div', 'under', scene.root), way = { high: '높을수록 좋다', low: '낮을수록 좋다' }[spec.better];
-    under.textContent = [spec.source ? paper.of + ' ' + spec.source : '', way].filter(Boolean).join(' · ');
+    rich(under, [spec.source ? paper.of + ' ' + spec.source : '', way].filter(Boolean).join(' · '));
     under.style.top = (BOTTOM - 28) + 'px';
     scene.move(under, scene.time.start + 0.4);
   };
@@ -568,15 +600,19 @@
     const place = function (x) { return log ? Math.log(x) : x; };
     const X = function (x) { return x0 + inset + (place(x) - place(from0)) / (place(to0) - place(from0) || 1) * (x1 - x0 - 2 * inset); }, Y = function (y) { return y0 - (Math.min(top, Math.max(bottom, y)) - bottom) / (top - bottom || 1) * (y0 - y1 - 30); };
     const axes = svg('g', { stroke: '#8b9099', 'stroke-width': 3, fill: '#8b9099' }, layer);
-    svg('path', { d: 'M' + x0 + ' ' + (y1 - 14) + ' V' + y0 + ' H' + (x1 + 30), fill: 'none' }, axes);
+    // A curve that goes below zero crosses the axis there. (Measured values have numbers at the side.)
+    const zero = !measured && bottom < 0 && top >= 0 ? Y(0) : y0;
+    svg('path', { d: 'M' + x0 + ' ' + (y1 - 14) + ' V' + y0 + ' M' + x0 + ' ' + zero + ' H' + (x1 + 30), fill: 'none' }, axes);
     svg('path', { d: 'M' + (x0 - 9) + ' ' + (y1 - 10) + ' L' + x0 + ' ' + (y1 - 30) + ' L' + (x0 + 9) + ' ' + (y1 - 10) + ' Z', stroke: 'none' }, axes);
-    svg('path', { d: 'M' + (x1 + 26) + ' ' + (y0 - 9) + ' L' + (x1 + 46) + ' ' + y0 + ' L' + (x1 + 26) + ' ' + (y0 + 9) + ' Z', stroke: 'none' }, axes);
+    svg('path', { d: 'M' + (x1 + 26) + ' ' + (zero - 9) + ' L' + (x1 + 46) + ' ' + zero + ' L' + (x1 + 26) + ' ' + (zero + 9) + ' Z', stroke: 'none' }, axes);
     scene.tracks.push(function (t) { axes.style.opacity = span(t, t0 + 0.1, 0.5); });
     const label = function (text, x, y, anchor, ink) {
       const e = rich(el('div', 'plot-text', scene.root), text);
       e.style.top = y + 'px'; e.style.left = x + 'px'; if (ink) e.style.color = ink;
       return { node: e, base: anchor === 'mid' ? 'translateX(-50%)' : anchor === 'end' ? 'translateX(-100%)' : '' };
     };
+    if (zero < y0) { const l = label('0', x0 - 18, zero - 22, 'end'); scene.move(l.node, t0 + 0.3, null, null, l.base); }
+    const taken = [];                                  // where names stand already
     if (measured) {
       const tick = function (text, x, y, base) { const e = el('div', 'tick', scene.root); e.textContent = text; e.style.left = x + 'px'; e.style.top = y + 'px'; scene.move(e, t0 + 0.3, null, null, base); };
       Array.from(new Set(xs)).slice(0, 12).forEach(function (x) { tick(String(x), X(x), y0 + 12, 'translateX(-50%)'); });
@@ -586,19 +622,20 @@
         svg('path', { d: 'M' + x0 + ' ' + y + ' H' + x1, stroke: 'rgba(30,33,40,.09)', 'stroke-width': 2, fill: 'none' }, axes);
         tick(String(+v.toFixed(6)), x0 - 18, y - 19, 'translateX(-100%)');
       }
-      if (spec.source) { const under = el('div', 'under', scene.root); under.textContent = paper.of + ' ' + spec.source; under.style.top = (BOTTOM - 14) + 'px'; scene.move(under, t0 + 0.4); }
+      if (spec.source) { const under = el('div', 'under', scene.root); rich(under, paper.of + ' ' + spec.source); under.style.top = (BOTTOM - 14) + 'px'; scene.move(under, t0 + 0.4); }
     }
     if (xa.label) {
       // Beside the arrow. A name too long for the margin takes more lines instead of running off the picture.
-      const l = label(xa.label, x1 + 60, y0 - 24), room = W - 24 - (x1 + 60);
+      const l = label(xa.label, x1 + 60, zero - 24), room = W - 24 - (x1 + 60);
       if (l.node.offsetWidth > room) {
         l.node.style.width = room + 'px';
         l.node.style.whiteSpace = 'normal';
         l.node.style.wordBreak = 'keep-all';
         l.node.style.overflowWrap = 'anywhere';
-        l.node.style.top = (y0 - l.node.offsetHeight / 2) + 'px';
+        l.node.style.top = (zero - l.node.offsetHeight / 2) + 'px';
         if (l.node.offsetHeight > 150) complain('x축 이름이 너무 길다: ' + xa.label);
       }
+      taken.push({ x: x1 + 60, y: zero - l.node.offsetHeight / 2 - 10, w: l.node.offsetWidth, h: l.node.offsetHeight + 10 });
       scene.move(l.node, t0 + 0.3, null, null, l.base);
     }
     if (ya.label) { const l = label(ya.label, x0 + 22, y1 - 44); scene.move(l.node, t0 + 0.3, null, null, l.base); }
@@ -616,7 +653,8 @@
     ends.forEach(function (e) { named[e.i] = e.at - down; });
     // A name stands right of where its curve ends. One that would lie on a curve there, or run off the picture,
     // moves to the nearest free side of that end: a series may stop halfway, where the next one goes on.
-    const inked = [], taken = [];
+    const inked = [];
+    if (zero < y0) for (let x = x0; x < x1; x += 8) inked.push([x, zero]);
     lines.forEach(function (pts) {
       for (let i = 1; i < pts.length; i++) {
         const ax = X(pts[i - 1][0]), ay = Y(pts[i - 1][1]), bx = X(pts[i][0]), by = Y(pts[i][1]), n = Math.ceil(Math.hypot(bx - ax, by - ay) / 8) || 1;
@@ -654,15 +692,20 @@
   /* A formula worked out line by line: the new line is bright, the earlier ones stay to look back at. */
   kinds.derive = function (scene, spec) {
     const steps = spec.steps || [], keys = steps.map(function (_, i) { return String(i); }), at = scene.order(keys);
-    const block = el('div', 'middle steps' + (steps.some(function (x) { return x.note; }) ? '' : ' bare'), scene.root);
+    const noted = steps.some(function (x) { return x.note; }), block = el('div', 'middle steps' + (noted ? '' : ' bare'), scene.root), formulas = [];
     const rows = steps.map(function (x) {
-      const r = el('div', 'step', block), f = el('div', 'f', r), inner = el('span', '', f);
-      math(x.tex, inner, false);
-      if (block.className.indexOf('bare') < 0) rich(el('div', 'n', r), x.note || '');
-      const room = f.clientWidth, w = inner.offsetWidth;
-      if (w > room) { const k = room / w; if (k < 0.5) complain('식이 너무 길다. 줄을 나눈다: ' + x.tex); inner.style.transform = 'scale(' + k + ')'; f.style.height = (inner.offsetHeight * k) + 'px'; f.style.lineHeight = (inner.offsetHeight * k) + 'px'; inner.style.marginLeft = (room - w) + 'px'; }
+      const r = el('div', 'step', block);
+      formulas.push(math(x.tex, el('span', '', el('div', 'f', r)), false));
+      if (noted) rich(el('div', 'n', r), x.note || '');
       return r;
     });
+    // The same two columns in every line (the numbers are the widths of .steps and .step). A long formula takes room from the notes first,
+    // and gets smaller only after that.
+    const room = 1640 - 2 * 34 - (noted ? 56 : 0), widths = formulas.map(function (f) { return f.offsetWidth; }), widest = Math.max.apply(null, widths);
+    const beside = noted ? Math.min(560, Math.max(370, room - widest)) : 0, k = Math.min(1, (room - beside) / widest);
+    if (k < 0.5) complain('식이 너무 길다. 줄을 나눈다: ' + steps[widths.indexOf(widest)].tex);
+    if (noted) rows.forEach(function (r) { r.style.gridTemplateColumns = (room - beside) + 'px ' + beside + 'px'; });
+    if (k < 1) formulas.forEach(function (f) { f.style.fontSize = (50 * k) + 'px'; });
     scene.center(block, TOP - 10, BOTTOM + 20);
     rows.forEach(function (row, i) {
       const next = i + 1 < keys.length ? at[keys[i + 1]] : 1e9;
@@ -745,7 +788,7 @@
       let end = i + 1;
       while (end < stages.length && stages[end].rows === g.rows && stages[end].cols === g.cols) end++;
       const from = when[i] + (i ? 0.25 : 0), to = end < stages.length ? when[end] : 1e9;
-      g.rows.forEach(function (n, k) { const e = rich(el('div', 'cell-name row', scene.root), n); e.style.right = (W - left + 24) + 'px'; e.style.top = (y0 + k * pitch) + 'px'; e.style.height = size + 'px'; scene.tracks.push(function (t) { e.style.opacity = (span(t, from + 0.04 * k, 0.4) * (1 - span(t, to, 0.3))).toFixed(3); }); });
+      g.rows.forEach(function (n, k) { const e = el('div', 'cell-name row', scene.root); rich(el('span', '', e), n); e.style.right = (W - left + 24) + 'px'; e.style.top = (y0 + k * pitch) + 'px'; e.style.height = size + 'px'; scene.tracks.push(function (t) { e.style.opacity = (span(t, from + 0.04 * k, 0.4) * (1 - span(t, to, 0.3))).toFixed(3); }); });
       g.cols.forEach(function (n, k) { const e = rich(el('div', 'cell-name col', scene.root), n); e.style.left = (left + k * pitch - 60) + 'px'; e.style.width = (size + 120) + 'px'; e.style.top = (y0 - 52) + 'px'; e.style.height = '44px'; fitName(e, pitch - 6); scene.tracks.push(function (t) { e.style.opacity = (span(t, from + 0.04 * k, 0.4) * (1 - span(t, to, 0.3))).toFixed(3); }); });
     });
     /// A long name gets smaller, and then a second line upwards.
@@ -821,7 +864,7 @@
         });
       });
     });
-    if (spec.source) { const under = el('div', 'under', scene.root); under.textContent = paper.of + ' ' + spec.source; under.style.top = (BOTTOM - 28) + 'px'; scene.move(under, scene.time.start + 0.4); }
+    if (spec.source) { const under = el('div', 'under', scene.root); rich(under, paper.of + ' ' + spec.source); under.style.top = (BOTTOM - 28) + 'px'; scene.move(under, scene.time.start + 0.4); }
   };
 
   /* ---------- the paper's figures ---------- */
@@ -953,7 +996,7 @@
       if (shown !== s) {
         if (shown) shown.root.style.display = 'none';
         s.root.style.display = '';
-        $('chapter').textContent = s.label;
+        $('chapter').replaceChildren(rich(el('span'), s.label));
         $('chapter').style.display = s.label && s.spec.kind !== 'title' ? '' : 'none';
         // What is drawn here and not taken from the text says so.
         $('tag').textContent = { flow: '개념도', grid: '예시 숫자로 계산', plot: (s.spec.curves || []).some(function (c) { return c.points; }) ? '' : '식으로 그린 그래프' }[s.spec.kind] || '';

@@ -34,6 +34,9 @@ final class FilmTests: XCTestCase {
         let said = { (n: String) in "{\"kind\":\"statement\",\"lines\":[\"가\"],\"beats\":[{\"sub\":\"차이는 \(n)입니다.\",\"tts\":\"차이는 얼마입니다.\"}]}" }
         XCTAssertTrue(texts(try scene(said("2.04"))).contains { $0.contains("2.04") })
         XCTAssertFalse(texts(try scene(said("6"))).contains { $0.contains("논문에 없다") })
+        // The numbers of a vector are no thousands.
+        XCTAssertEqual(texts(try scene(said("[gold:[3,1]]과 [28.4,0]"))), [])
+        XCTAssertEqual(Storyboard.numbers(in: "[3,1], 2,048개와 1,234,567.5, (2019,2020)"), [3, 1, 2048, 1_234_567.5, 2019, 2020])
         // Numbers inside formulas are part of the formula.
         XCTAssertFalse(texts(try scene(said("$10000^{2i}$"))).contains { $0.contains("논문에 없다") })
     }

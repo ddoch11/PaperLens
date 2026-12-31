@@ -37,7 +37,7 @@ Sources/PaperLensCore/   라이브러리 (UI 없음)
   Notes/        PaperNotes (논문 폴더의 notes.json: 메모, 질문 대화, 문장 위치 NoteAnchor, 고른 글자 NotePiece, 다시 읽은 뒤 reanchor, 표시 Mark), Bookmark ("여기까지 읽음": 마지막으로 읽은 문단, 비율·절 이름은 ReadingOrder가 잰다)
   Accounts/     CLIAccount (Claude·GPT·Gemini 로그인: 각 CLI의 login 명령 실행과 상태 확인, 로그인 없음 판별 looksSignedOut)
   Ask/          AskAgent (claude / codex / agy CLI 호출과 출력 해석, 회사 로고), AskRunner, AskPrompt, AnswerText (메모로 저장한 답을 SwiftUI로 보여 줄 글로)
-  Film/         요약 영상: Storyboard (대본 형식과 검사), StoryboardPrompt (설계·장 지시문, FilmPlan), FilmTiming, NarrationVoice (고를 수 있는 목소리 목록), Narrator (Voice/narrate.py를 uv 환경에서 실행, 받아쓰기로 확인), FilmRenderer (film.html을 화면 밖에서 그려 MP4로), FilmMaker (전체 흐름, SummaryFilm)
+  Film/         요약 영상: Storyboard (대본 형식과 검사), StoryboardPrompt (설계·장 지시문, FilmPlan), FilmTiming, NarrationVoice (고를 수 있는 목소리 목록), Narrator (Voice/narrate.py를 uv 환경에서 실행, 받아쓰기로 확인), FilmRenderer (film.html을 화면 밖에서 그려 MP4로), FigureFrame (그림의 확대한 부분을 두르는 상자의 자리), FilmMaker (전체 흐름, SummaryFilm)
   Voice/        narrate.py, requirements.txt   <- 리소스
   Vault/        VaultExporter (11_Translations/<slug>/, 번역.md, inbox 노트), PlainFolder (일반 폴더: 사이드바 폴더를 따라 <폴더>/<제목>/에 사본), MarkdownRenderer (둘이 같이 쓰는 번역문 Markdown)
   Language/     UILanguage (앱 화면 언어, `L("...")`), Korean (영어 문장 → 한국어 표), TargetLanguage (번역 언어)
@@ -117,6 +117,8 @@ docs/readme/             README의 그림 (draw.py가 영어판과 한국어판(
 - 요약 영상은 한국어 전용이라 번역 언어가 한국어일 때만 보인다(`showsFilm`). 영상 속 글과 모델에게 보내는 말은 `StoryboardPrompt`, `Storyboard`, `FilmKorean`, `film.js`에만 한국어로 두고, 화면 글은 다른 곳처럼 `L()`로 쓴다.
 - 목소리를 늘리려면 `NarrationVoice.all`에 넣기 전에 `paperlens-cli speak`로 대본 20여 줄과 짧은 줄을 읽혀 받아쓰기로 채점한다. revision을 고정하고, pickle을 읽는 로더(`chatterbox_turbo`, `voxcpm` 등)를 쓰는 모델은 넣지 않는다.
 - 웹 글의 요약 영상에 쓰는 그림은 읽던 화면이 아니라 화면 밖에 따로 연 페이지에서 모은다(`PagePictureFiles.take`). 뷰어와 달리 링크가 걸린 그림과 `<figure>` 밖의 큰 도표도 넣는다(`webpage.js`의 `pictures(true)`). 그림 속 글자(`wordsIn`)는 에이전트에게 그림과 함께 주고, 거기 있는 숫자는 글에 있는 숫자로 친다. 규칙을 바꾸면 `paperlens-cli web-figures <논문 폴더> -o <폴더>`로 여러 사이트의 그림을 눈으로 본다.
+- 대본의 글은 모두 `film.js`의 `rich()`로 화면에 놓는다. `textContent`로 넣으면 색 표시 `[blue:...]`와 `$수식$`이 그대로 보인다. 색 표시 안에는 대괄호가 또 올 수 있다(`[blue:[0, 1, 0]]`).
+- 모델이 주는 `zoom`은 눈대중이다. 그대로 두르면 상자가 글자를 가로지른다. 대본이 다 된 뒤 `Storyboard.framed`가 그림에서 낱말과 칸을 찾아 변마다 가까운 빈 곳으로 옮기고, `film.js`는 받은 자리 그대로 그린다.
 - `film.js`는 CSS 애니메이션과 타이머를 쓰지 않는다. `Film.seek(t)`가 `t`만으로 화면을 정해야 프레임을 나눠 그릴 수 있다. 바뀐 것이 없으면 `false`를 돌려주고 그 프레임은 찍지 않는다.
 - `AVAssetWriter`에는 소리와 화면을 따로 넣는다(`FilmWriter`). 한 줄로 번갈아 넣으면, 움직임이 없는 동안 서로를 기다리다 멈춘다.
 

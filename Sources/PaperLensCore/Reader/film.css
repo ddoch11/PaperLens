@@ -10,6 +10,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
   font-family: "NanumSquare Neo OTF", "NanumSquareNeo", "Apple SD Gothic Neo", sans-serif; line-height: 1.45; word-break: keep-all; -webkit-font-smoothing: antialiased;
 }
 #film .katex { font-size: 1.06em; }
+#film sub, #film sup { font-size: .68em; line-height: 0; }
 .blue { color: var(--blue); } .green { color: var(--green); } .gold { color: var(--gold); }
 .red { color: var(--red); } .purple { color: var(--purple); } .teal { color: var(--teal); }
 
@@ -47,7 +48,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
 .plate .one { position: absolute; display: flex; align-items: center; justify-content: center; }
 .plate img, .plate svg, .plate canvas, .plate .pl-drawing { display: block; width: 100%; height: 100%; }
 .veil { position: absolute; border-radius: 12px; box-shadow: 0 0 0 4000px rgba(255, 255, 255, .72); }
-.veil i { position: absolute; inset: 0; border-radius: 12px; border: 4px solid var(--red); }
+.around { position: absolute; box-sizing: border-box; border-radius: 14px; border: 4px solid var(--red); }
+.fade { position: absolute; inset: 0; opacity: 0; }
+.fade.left { right: auto; width: 56px; background: linear-gradient(to right, #fff 15%, rgba(255, 255, 255, 0)); } .fade.right { left: auto; width: 56px; background: linear-gradient(to left, #fff 15%, rgba(255, 255, 255, 0)); }
+.fade.top { bottom: auto; height: 56px; background: linear-gradient(to bottom, #fff 15%, rgba(255, 255, 255, 0)); } .fade.bottom { top: auto; height: 56px; background: linear-gradient(to top, #fff 15%, rgba(255, 255, 255, 0)); }
 
 /* equation */
 .formula { white-space: nowrap; font-size: 84px; }
@@ -93,12 +97,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
 
 /* derive: a formula worked out line by line */
 .steps { width: 1640px; }
-.steps .step { display: grid; grid-template-columns: 1fr 560px; align-items: center; column-gap: 56px; padding: 17px 34px; border-radius: 16px; margin-bottom: 14px; }
+.steps .step { display: grid; grid-template-columns: 1fr; align-items: center; column-gap: 56px; padding: 17px 34px; border-radius: 16px; margin-bottom: 14px; }
 .steps .step:last-child { margin-bottom: 0; }
 .steps .step .f { font-size: 50px; text-align: right; white-space: nowrap; }
-.steps .step .f > span { display: inline-block; transform-origin: 100% 50%; }
+.steps .step .f > span { display: inline-block; }
 .steps .step .n { font-size: 32px; line-height: 1.42; color: var(--text); text-wrap: pretty; }
-.steps.bare .step { grid-template-columns: 1fr; } .steps.bare .step .f { text-align: center; } .steps.bare .step .f > span { transform-origin: 50% 50%; }
+.steps.bare .step .f { text-align: center; }
 
 /* grid: numbers the page works out */
 .cell { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 9px; font-variant-numeric: tabular-nums; }

@@ -196,9 +196,9 @@ struct CLI {
         defer { try? fm.removeItem(at: work) }
         let board: Storyboard
         if let file = opts.values["storyboard"] {
-            board = try Storyboard.read(String(contentsOfFile: file, encoding: .utf8))
-            let ids = Set(try await renderer.pictures(of: subject, into: work.appendingPathComponent("figures")).map(\.id))
-            let problems = board.problems(known: Storyboard.numbers(of: doc.paper).union(Storyboard.numbers(of: subject.figures.paper)), figures: ids)
+            let read = try Storyboard.read(String(contentsOfFile: file, encoding: .utf8)), pictures = try await renderer.pictures(of: subject, into: work.appendingPathComponent("figures"), most: doc.paper.source == .web ? PagePictureFiles.most : 10)
+            board = read.framed(by: pictures)
+            let ids = Set(pictures.map(\.id)), problems = board.problems(known: Storyboard.numbers(of: doc.paper).union(Storyboard.numbers(of: subject.figures.paper)), figures: ids)
             for p in try await problems + (problems.contains(where: \.drops) ? [] : renderer.problems(of: board, subject)) { print("  고칠 곳: \(p.text)\(p.drops ? "  [장면 빠짐]" : "")") }
         } else {
             let maker = FilmMaker(library: library, reader: library.appendingPathComponent("reader"), root: URL(fileURLWithPath: "/"))
