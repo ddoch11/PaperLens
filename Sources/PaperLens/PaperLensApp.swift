@@ -54,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         CommandInbox.shared.stop()
         AppStore.shared.accounts.cancelAll()
         AppStore.shared.films.cancel()
+        AppStore.shared.savePlaces()
         UpdateChecker.installOnQuit()
     }
 

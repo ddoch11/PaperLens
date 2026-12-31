@@ -147,16 +147,18 @@ struct WebPageView: NSViewRepresentable {
                 webView.evaluateJavaScript(WebPageScript.setLinked(linked, side: role == .source ? .src : .ko, language: language))
             }
             defer {
+                // A place that was asked for comes first.
+                let free = opening && role == .translated && (jump == nil || jump?.token == handledJump)
+                let place = free ? entryID.flatMap { AppStore.shared.place(toOpen: $0) } : nil
                 if appliedMarks != marks {
                     appliedMarks = marks
                     webView.evaluateJavaScript(WebPageScript.setMarks(marks))
                 }
                 if appliedBookmark != bookmark {
                     appliedBookmark = bookmark
-                    // A place that was asked for comes first.
-                    let go = opening && role == .translated && bookmark?.finished == false && (jump == nil || jump?.token == handledJump)
-                    webView.evaluateJavaScript(WebPageScript.setBookmark(BookmarkLine.json(bookmark), go: go))
+                    webView.evaluateJavaScript(WebPageScript.setBookmark(BookmarkLine.json(bookmark), go: free && bookmark?.finished == false))
                 }
+                if let place { webView.evaluateJavaScript(WebPageScript.returnTo(place.json)) }
                 if opening, role == .source { link?.alignSource() }
                 opening = false
                 if let jump, jump.token != handledJump {
@@ -204,6 +206,11 @@ struct WebPageView: NSViewRepresentable {
         /// hover / leave / click / scroll from the page script: pass it to the other pane.
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             // The site's own scripts can reach this handler too: these only open the panel or move the bookmark, nothing is sent anywhere.
+            if let body = message.body as? [String: Any], body["type"] as? String == "place" {
+                // `ready`: not from the page of the paper before.
+                if ready, role == .translated, let entryID, let place = ReadingPlace(message: body) { AppStore.shared.leave(entryID, at: place) }
+                return
+            }
             if let body = message.body as? [String: Any], body["type"] as? String == "bookmark" {
                 guard AppStore.shared.selectedID == entryID else { return }
                 AppStore.shared.setBookmark((body["id"] as? String).map { String($0.prefix(64)) }, heading: (body["heading"] as? String).map { String($0.prefix(64)) },

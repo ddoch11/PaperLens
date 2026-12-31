@@ -117,7 +117,7 @@ The translating is done by the `claude` or `codex` command on your own Mac, unde
 <details>
 <summary><b>Bookmark.</b> The red line above is one. Click between two paragraphs and it lands there, and the paper opens at that line next time.</summary>
 
-> A dotted line shows between two paragraphs when the pointer is there. Click, and it becomes the "Read up to here" line. What you have read fades a little. Each paper has one line: click somewhere else to move it, or click the line to take it away.
+> A dotted line shows between two paragraphs when the pointer is there. Click, and it becomes the "Read up to here" line. What you have read fades a little. Each paper has one line: click somewhere else to move it, or click the line to take it away. A paper without a line opens where you left it.
 >
 > - <kbd>⌘D</kbd> draws or removes it where you are. In a PDF it goes to the paragraph under the pointer.
 > - <kbd>⇧⌘D</kbd> goes to the line.

@@ -5,6 +5,7 @@ import PaperLensCore
 /// Layout-preserving papers: the translated PDF on the left, the original on the right. Hovering
 /// a sentence on either side marks its counterpart. Both have every block at the same place, so they scroll together.
 struct LayoutPDFView: NSViewRepresentable {
+    let paper: String
     let originalURL: URL
     let translatedURL: URL
     let index: LayoutRenderIndex?
@@ -47,20 +48,22 @@ struct LayoutPDFView: NSViewRepresentable {
             view.isGap = { [weak c] page, point in c?.gap(page, point) != nil }
             view.isPicture = { [weak c] page, point in c?.picture(page, point) != nil }
         }
-        c.load(original: originalURL, translated: translatedURL, token: reloadToken, index: index)
+        c.load(paper, original: originalURL, translated: translatedURL, token: reloadToken, index: index)
         c.findPictures(model)
         c.findEnds(model, title: title)
         c.setMarks(marks)
+        c.returnToPlace(waiting: jump)
         c.setBookmark(bookmark, waiting: jump)
         c.jump(jump)
         return split
     }
 
     func updateNSView(_ view: NSSplitView, context: Context) {
-        context.coordinator.load(original: originalURL, translated: translatedURL, token: reloadToken, index: index)
+        context.coordinator.load(paper, original: originalURL, translated: translatedURL, token: reloadToken, index: index)
         context.coordinator.findPictures(model)
         context.coordinator.findEnds(model, title: title)
         context.coordinator.setMarks(marks)
+        context.coordinator.returnToPlace(waiting: jump)
         context.coordinator.setBookmark(bookmark, waiting: jump)
         context.coordinator.jump(jump)
     }
@@ -71,6 +74,7 @@ struct LayoutPDFView: NSViewRepresentable {
     final class Coordinator {
         let translated = SentencePDFView()
         let original = SentencePDFView()
+        private var paper = ""
         private var originalURL: URL?
         private var translatedURL: URL?
         private var token = -1
@@ -119,7 +123,8 @@ struct LayoutPDFView: NSViewRepresentable {
             ([findObserver, bookmarkObserver].compactMap { $0 } + clips.values.flatMap(\.observers)).forEach(NotificationCenter.default.removeObserver)
         }
 
-        func load(original: URL, translated: URL, token: Int, index: LayoutRenderIndex?) {
+        func load(_ paper: String, original: URL, translated: URL, token: Int, index: LayoutRenderIndex?) {
+            self.paper = paper
             if self.index != index { marksPainted = false }
             self.index = index
             if originalURL != original || translatedURL != translated || self.token != token {
@@ -211,6 +216,7 @@ struct LayoutPDFView: NSViewRepresentable {
             if byHand || (before?.isLike(now) == true && Date() > loading) {
                 leader = side
                 bring(along: side)
+                if let whole = clip.documentView?.frame.height, whole > 0 { AppStore.shared.leave(paper, .pdf, at: ReadingPlace(p: clip.bounds.midY / whole)) }
                 return
             }
             // Zoomed by hand, or the window has another width, or a document is new. Each side finds its own place first.
@@ -238,6 +244,24 @@ struct LayoutPDFView: NSViewRepresentable {
             b.scroll(to: NSPoint(x: b.bounds.minX, y: y))
             b.enclosingScrollView?.reflectScrolledClipView(b)
             apart = was
+        }
+
+        /// A PDF that was just opened goes to where it was left. A place that was asked for comes first.
+        func returnToPlace(waiting jump: LayoutJump?) {
+            guard opening, jump == nil || jump?.token == jumpToken, let place = AppStore.shared.place(toOpen: paper, .pdf) else { return }
+            opening = false
+            // At once, and again when views that are new have their size.
+            for seconds in [0, 0.35] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+                    guard let self, let clip = self.clips[.original]?.view, let whole = clip.documentView?.frame.height, clip.bounds.height > 0 else { return }
+                    var there = clip.bounds
+                    there.origin.y = place.p * whole - there.height / 2
+                    clip.scroll(to: NSPoint(x: there.minX, y: clip.constrainBoundsRect(there).minY))
+                    clip.enclosingScrollView?.reflectScrolledClipView(clip)
+                    self.leader = .original
+                    self.bring(along: .original)
+                }
+            }
         }
 
         /// Scrolls, with both sides, only as far as it takes to see the place.

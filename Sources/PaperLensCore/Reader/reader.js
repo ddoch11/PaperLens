@@ -26,7 +26,6 @@
     hlEls: [],
     crumb: [],
     crumbEl: null,
-    topId: null,
     readySent: false,
     listenersBound: false,
     scrollTimer: null,
@@ -913,8 +912,10 @@
 
   const TOP_OFFSET = 12;
 
-  function topRow() {
-    const edge = TOP_OFFSET;
+  function topRow() { return rowAt(TOP_OFFSET); }
+
+  // The first paragraph that reaches below a line of the window.
+  function rowAt(edge) {
     const list = state.rowList;
     let lo = 0, hi = list.length - 1, ans = -1;
     while (lo <= hi) {
@@ -925,21 +926,33 @@
     return ans >= 0 ? list[ans] : null;
   }
 
-  function checkTop() {
+  function scrolled() {
     state.scrollTimer = null;
-    const r = topRow();
-    const id = r ? r.dataset.pid : null;
-    if (id && id !== state.topId) {
-      state.topId = id;
-      post('topParagraph', { id: id });
-    }
+    tellPlace();
     if (!settling) keepPlace();
+  }
+
+  // The line of the window that is read at.
+  function eyes() { return Math.max(80, window.innerHeight * 0.3); }
+
+  // Where the paper is left, for the next time it is opened: the paragraph at that line and how much of it is above.
+  function tellPlace() {
+    const y = eyes(), row = rowAt(y) || state.rowList[state.rowList.length - 1];
+    if (!row) return;
+    const r = row.getBoundingClientRect(), rest = document.documentElement.scrollHeight - window.innerHeight;
+    post('place', { paper: state.doc.paper.id, a: { id: row.dataset.pid, f: r.height ? (y - r.top) / r.height : 0, y: y }, p: rest > 0 ? window.scrollY / rest : 0 });
+  }
+
+  function returnTo(place) {
+    const entry = place && place.a && state.rows.get(place.a.id);
+    if (place && place.p > 0 && entry) aimAt(entry.row, place.a.f);
+    else window.scrollTo(0, place ? place.p * (document.documentElement.scrollHeight - window.innerHeight) : 0);
   }
 
   function onScroll() {
     hideGhost();
     if (state.scrollTimer) return;
-    state.scrollTimer = setTimeout(checkTop, 150);
+    state.scrollTimer = setTimeout(scrolled, 150);
   }
 
   // The place being read: when the window gets narrower or wider (a panel opens) the lines break anew, and what
@@ -980,15 +993,15 @@
     }
   }
 
-  // Brings a node to the upper third of the window and keeps it there while the pictures of a paper that was
-  // just opened come in above it. Ends as soon as the reader does anything.
+  // Brings a node (or the point after a share of its height) to the upper third of the window and keeps it there while
+  // the pictures of a paper that was just opened come in above it. Ends as soon as the reader does anything.
   let stopAim = function () {}, aiming = false;
 
-  function aimAt(node) {
+  function aimAt(node, part) {
     stopAim();
     aiming = true;
     const place = function (behavior) {
-      const y = node.getBoundingClientRect().top + window.scrollY - Math.max(80, window.innerHeight * 0.3);
+      const r = node.getBoundingClientRect(), y = r.top + (part || 0) * r.height + window.scrollY - eyes();
       window.scrollTo({ top: Math.max(0, y), behavior: behavior });
     };
     const opened = performance.now() - state.loadedAt < 2000;
@@ -1106,13 +1119,12 @@
       if (o.font != null) applyFont(o.font);
       const title = doc.paper.title && doc.paper.title.sentences ? doc.paper.title.sentences.map(function (s) { return s.text; }).join(' ') : '';
       document.title = title ? title.replace(PH_RE, '') : 'PaperLens';
-      state.topId = null;
       state.bookmark = null;
       lineEl = null;
       build();
       if (state.mode === 'compare') fillPairs();
-      if (another) window.scrollTo(0, 0);
-      checkTop();
+      if (another) returnTo(o.place);
+      scrolled();
       if (!state.readySent) {
         state.readySent = true;
         post('ready');

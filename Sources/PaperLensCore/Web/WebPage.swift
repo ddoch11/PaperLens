@@ -101,6 +101,8 @@ public enum WebPageScript {
         let words = (try? JSONSerialization.data(withJSONObject: [paragraphID, token ?? ""])).map { String(decoding: $0, as: UTF8.self) } ?? "[\"\", \"\"]"
         return "window.__paperlens && window.__paperlens.scrollToMark(\(words)[0], [\(indexes.map(String.init).joined(separator: ","))], \(words)[1])"
     }
+    /// Scrolls to where the page was left (`ReadingPlace.json`).
+    public static func returnTo(_ json: String) -> String { "window.__paperlens && window.__paperlens.returnTo(\(json))" }
     /// `json` = `{id, when}` or null; `go` scrolls to the line.
     public static func setBookmark(_ json: String, go: Bool) -> String { "window.__paperlens && window.__paperlens.setBookmark(\(json), \(go))" }
     public static let bookmarkHere = "window.__paperlens && window.__paperlens.bookmarkHere()"

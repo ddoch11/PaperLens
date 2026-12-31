@@ -788,14 +788,20 @@
     follow();
   }
 
-  function reportPlace() {
+  function here(type) {
     const max = document.documentElement.scrollHeight - innerHeight;
-    post({ type: 'scroll', a: anchor(), p: max > 0 ? window.scrollY / max : 0 });
+    return { type, a: anchor(), p: max > 0 ? window.scrollY / max : 0 };
   }
+
+  function reportPlace() { post(here('scroll')); }
 
   function onScroll() {
     clearTimeout(placeTimer);
-    placeTimer = setTimeout(() => { if (!settling) keepPlace(); }, 150);
+    placeTimer = setTimeout(() => {
+      if (!settling) keepPlace();
+      // For the next time the page is opened.
+      if (state.side === 'ko') post(here('place'));
+    }, 150);
     if (!state.linked || scrollQueued || Date.now() < state.suppressUntil) return;
     scrollQueued = true;
     requestAnimationFrame(() => {
@@ -1114,16 +1120,22 @@
     return true;
   }
 
-  /// Brings the line to the upper third and keeps it there while the page still grows above it, until the reader moves.
+  /// Brings the line to the upper third.
   function aimAtLine(opened) {
-    stopAim();
     const place = behavior => {
       follow();
       if (line) window.scrollTo({ top: Math.max(0, window.scrollY + line.getBoundingClientRect().top - innerHeight * 0.3), behavior });
     };
-    place(opened ? 'instant' : 'smooth');
-    if (!opened) return;
-    const watch = new ResizeObserver(() => place('instant'));
+    if (opened) { hold(() => place('instant')); return; }
+    stopAim();
+    place('smooth');
+  }
+
+  /// Goes to a place of a page that was just opened, and stays there while the page still grows above it, until the reader moves.
+  function hold(place) {
+    stopAim();
+    place();
+    const watch = new ResizeObserver(place);
     watch.observe(document.body);
     const ends = ['wheel', 'mousedown', 'keydown', 'touchstart'];
     const timer = setTimeout(() => stopAim(), 6000);
@@ -1475,6 +1487,8 @@
     extract, apply, setTranslations, setMode, setOptions, receive, anchor, setMarks, setFollowUp, scrollToMark,
     searching: () => state.pencil.found(),
     setBookmark, bookmarkHere, showBookmark: () => { if (line) aimAtLine(false); },
+    // The other pane comes along.
+    returnTo: place => { if (place && place.p > 0) hold(() => { followScroll(place); state.suppressUntil = 0; }); },
     report: reportPlace,
     pictures: all => JSON.stringify(describePictures(all)), pictureRect, pictureDone,
     pictureData: (i, k) => { const e = listed[i] && listed[i].els[k]; return e ? bestSource(e) : null; },

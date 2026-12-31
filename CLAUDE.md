@@ -34,7 +34,7 @@ Sources/PaperLensCore/   라이브러리 (UI 없음)
   Library/      LibraryEntry (library.json, 앱만 쓴다), LibraryFolders (folders.json: 사이드바의 폴더와 논문 순서, 한 단계),
                 RequestBox (requests/: `paperlens` 명령과 앱이 주고받는 요청·결과 파일),
                 PaperSearch (모든 논문에서 찾기: 내용과 제목을 따로 답한다. 글을 소문자 바이트로 펴 두고 memmem으로 찾는다)
-  Notes/        PaperNotes (논문 폴더의 notes.json: 메모, 질문 대화, 문장 위치 NoteAnchor, 고른 글자 NotePiece, 다시 읽은 뒤 reanchor, 표시 Mark), Bookmark ("여기까지 읽음": 마지막으로 읽은 문단, 비율·절 이름은 ReadingOrder가 잰다)
+  Notes/        PaperNotes (논문 폴더의 notes.json: 메모, 질문 대화, 문장 위치 NoteAnchor, 고른 글자 NotePiece, 다시 읽은 뒤 reanchor, 표시 Mark), Bookmark ("여기까지 읽음": 마지막으로 읽은 문단, 비율·절 이름은 ReadingOrder가 잰다), ReadingPlaces (places.json: 논문마다 마지막에 보던 자리)
   Accounts/     CLIAccount (Claude·GPT·Gemini 로그인: 각 CLI의 login 명령 실행과 상태 확인, 로그인 없음 판별 looksSignedOut)
   Ask/          AskAgent (claude / codex / agy CLI 호출과 출력 해석, 회사 로고), AskRunner, AskPrompt, AnswerText (메모로 저장한 답을 SwiftUI로 보여 줄 글로)
   Film/         요약 영상: Storyboard (대본 형식과 검사), StoryboardPrompt (설계·장 지시문, FilmPlan), FilmTiming, NarrationVoice (고를 수 있는 목소리 목록), Narrator (Voice/narrate.py를 uv 환경에서 실행, 받아쓰기로 확인), FilmRenderer (film.html을 화면 밖에서 그려 MP4로), FilmMaker (전체 흐름, SummaryFilm)
@@ -94,6 +94,7 @@ docs/readme/             README의 그림 (draw.py가 영어판과 한국어판(
 - 본문과 그림·표 속 글은 `LayoutExtractor.isRunningText`가 가른다. 그림 속 글이 되면 번역되지 않고 영어로 남으므로, 규칙을 바꾸면 `layout.json`에서 `role`이 `figure`인데 본문 크기에 낱말이 여덟 개가 넘는 블록을 모두 읽어 본다. PDFKit은 PDF에 박힌 글꼴의 이름을 대개 모른다(Helvetica라고 한다). 코드는 이름이 아니라 "폭 ÷ 글자 수"가 줄마다 같은지로 가린다(`PageLayout.code`).
 - SVG 그림의 복사·PNG·PDF는 화면 밖 웹 페이지로 그린다(`FigureRender`). AppKit으로 SVG를 읽으면 TikZ 그림의 글자가 사라진다.
 - 책갈피는 문단 id로 `notes.json`에 남고(`PaperNotes.bookmark`), 화면마다 따로 그린다. 읽기 화면은 줄 사이에 끼운 요소, 웹 페이지는 `<body>` 밖에 얹은 층(사이트의 글을 건드리지 않게), 레이아웃 PDF는 `.stamp` 주석이다(`.highlight`는 `draw`를 부르지 않는다). 웹에서 자리를 내는 여백(`data-pl-room`)은 실제로 늘어난 높이를 재어 뺀다. 사이트마다 원래 여백이 달라 정해 둔 값을 빼면 선이 글과 겹친다.
+- 마지막에 보던 자리(`ReadingPlaces`)는 스크롤이 멈출 때마다 화면이 앱에 알린다. 읽기 화면과 웹 글은 창 높이의 30% 선에 걸린 문단과 그 문단에서 지나간 비율이고, PDF 대조는 전체 높이에서의 비율이다. 논문을 열 때는 찾아가라고 한 곳(메모, 검색 결과), 책갈피, 마지막 자리의 차례로 본다. 알림은 다른 논문을 연 뒤에 오기도 하고 문단 번호는 논문마다 같으므로, 어느 논문의 것인지를 함께 보낸다. 레이아웃 PDF를 열면 "번역" 탭도 뒤에서 같이 열려 맨 위라고 알리므로 두 화면의 자리를 따로 적는다.
 - SwiftUI는 메뉴를 열 때만 항목의 켜짐·꺼짐을 고친다. 그래서 ⌘ 키를 누를 때마다 `keepShortcutsCurrent()`(PaperLensApp)가 메뉴를 먼저 새로 고친다. 이것을 빼면 앱을 켠 뒤 메뉴를 한 번 열기 전까지 ⌘F 같은 단축키가 듣지 않는다.
 - 메모와 질문은 고른 글자만 칠한다. 문장 전체를 칠하지 않는다. `NotePiece`(문단 id, 고른 쪽 `ko`/`src`, 글자, 바로 앞 24자)를 `notes.json`에 적고, 화면마다 공백과 붙임표를 뺀 글자로 다시 찾는다. 찾는 규칙은 `marks.js`의 `find`와 `NotePiece.find`가 같아야 한다(`PaperNotesTests`가 둘을 견준다). 고르지 않은 언어 쪽 문장은 칠하지 않고, 고른 글자가 화면에 없을 때만(번역만 보기, 다시 번역된 뒤) 그 문장에 점선을 긋는다. 0.0.5까지의 메모는 `pieces`가 없으므로 `quote`를 양쪽에서 찾는다.
 - 번역 PDF에서 고른 글자는 PDFKit에 묻지 않는다(덮개 아래 원문이 섞여 나온다). 그릴 때 적어 둔 `Target.lines`(줄의 글자와 x 좌표)로 읽는다. 이 색인이 없는 번역 PDF는 논문을 열 때 다시 그린다(`TranslatedPDFRenderer.version`).

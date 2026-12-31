@@ -54,7 +54,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var log = function (t) { $('pv-log').textContent = t; };
 
-  ['ready', 'paragraphClick', 'retry', 'topParagraph', 'openImage'].forEach(function (t) {
+  ['ready', 'paragraphClick', 'retry', 'place', 'openImage'].forEach(function (t) {
     window.addEventListener('paperlens:' + t, function (e) { log('paperlens:' + t + ' ' + JSON.stringify(e.detail)); });
   });
 

@@ -129,6 +129,9 @@ final class AppStore: ObservableObject {
     /// Who is waiting for the outcome of an import, by paper id.
     private var addReports: [String: (isNew: Bool, report: @MainActor (AddOutcome) -> Void)] = [:]
     private var statusTimer: Timer?
+    /// Where papers were left. Not published: nothing on the screen shows it.
+    private var places = ReadingPlaces()
+    private var placesTimer: Timer?
 
     struct PDFJump: Equatable {
         /// Sentence texts to find and highlight, in order. The first one is scrolled into view.
@@ -162,6 +165,7 @@ final class AppStore: ObservableObject {
         loadLibrary()
         loadFolders()
         loadNoteCounts()
+        places = ReadingPlaces(in: rootDirectory)
         NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.dayChanged() }
         }
@@ -313,7 +317,7 @@ final class AppStore: ObservableObject {
             readerMode = .translation
         }
         reader.load(document: doc, basePath: directory(for: entry), mode: readerJSMode,
-                    fontSize: settings.fontSize, theme: settings.theme, font: settings.readerFont, crumb: crumb(of: id), marks: marksJSON(for: id), bookmark: bookmarkLine(for: id))
+                    fontSize: settings.fontSize, theme: settings.theme, font: settings.readerFont, crumb: crumb(of: id), marks: marksJSON(for: id), bookmark: bookmarkLine(for: id), place: place(toOpen: id))
         if imageTasks[id] != nil { reader.setImagesComing(true) }
         if selectedPDFURL == nil { pdfPanelVisible = false }
     }
@@ -339,6 +343,21 @@ final class AppStore: ObservableObject {
         if selectedIsWeb { return }
         reader.setMode(readerJSMode)
     }
+
+    // MARK: - Where a paper was left
+
+    /// A page or a PDF was scrolled.
+    func leave(_ id: String, _ view: ReadingPlaces.View = .page, at place: ReadingPlace) {
+        guard entry(id) != nil else { return }
+        places[id, view] = place
+        placesTimer?.invalidate()
+        placesTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.savePlaces() } }
+    }
+
+    func savePlaces() { places.save(in: rootDirectory) }
+
+    /// Where a paper opens, unless something in it was asked for. A bookmark was put there on purpose: it comes first.
+    func place(toOpen id: String, _ view: ReadingPlaces.View = .page) -> ReadingPlace? { bookmarks[id] == nil ? places[id, view] : nil }
 
     // MARK: - Find (⌘F)
 
@@ -1073,6 +1092,8 @@ final class AppStore: ObservableObject {
         notesCache[id] = nil
         noteCounts[id] = nil
         bookmarks[id] = nil
+        places[id, .page] = nil
+        places[id, .pdf] = nil
         askTasks[id]?.cancel()
         films.forget(id)
         imageTasks.removeValue(forKey: id)?.cancel()
@@ -1151,7 +1172,7 @@ extension AppStore: ReaderControllerDelegate {
         translate(id, only: [paragraphID])
     }
 
-    func readerTopParagraphChanged(_ paragraphID: String) {}
+    func readerDidScroll(_ paper: String, to place: ReadingPlace) { leave(paper, at: place) }
 
     func readerDidAskForImages() { if let id = selectedID { fetchMissingImages(id, asked: true) } }
 

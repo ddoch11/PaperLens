@@ -8,7 +8,8 @@ protocol ReaderControllerDelegate: AnyObject {
     func readerDidBecomeReady()
     func readerDidClickParagraph(_ paragraphID: String, group: String?, sentenceID: String?)
     func readerDidRequestRetry(_ paragraphID: String)
-    func readerTopParagraphChanged(_ paragraphID: String)
+    /// The page was scrolled. The paper it speaks of may not be the open one any more.
+    func readerDidScroll(_ paper: String, to place: ReadingPlace)
     /// A click on a picture: `path` is its file in the paper's folder.
     func readerDidOpenImage(figure: String, path: String)
     /// "Download again" on a figure whose file is missing.
@@ -57,16 +58,16 @@ final class ReaderController: NSObject, ObservableObject {
     // MARK: JS API
 
     func load(document: PaperDocument, basePath: URL, mode: String, fontSize: Int, theme: String, font: String, crumb: [String] = [], marks: String = "[]",
-              bookmark: BookmarkLine? = nil) {
+              bookmark: BookmarkLine? = nil, place: ReadingPlace? = nil) {
         marksJSON = marks
         self.bookmark = bookmark
         guard let data = try? JSONCoding.encoder.encode(document) else { return }
         let json = String(decoding: data, as: UTF8.self)
         var base = basePath.absoluteString
         if !base.hasSuffix("/") { base += "/" }
-        let options = "{ basePath: \(jsString(base)), mode: \(jsString(mode)), embedded: true, fontSize: \(fontSize), theme: \(jsString(theme)), font: \(jsString(font)), crumb: \(jsArray(crumb)) }"
+        let options = "{ basePath: \(jsString(base)), mode: \(jsString(mode)), embedded: true, fontSize: \(fontSize), theme: \(jsString(theme)), font: \(jsString(font)), crumb: \(jsArray(crumb)), place: \(place?.json ?? "null") }"
         let js = "window.PaperLens.load(\(json), \(options)); window.PaperLens.setMarks(\(marksJSON)); window.PaperLens.setFollowUp(\(followUp));"
-            // A paper opens where it was left.
+            // A paper opens at its bookmark, or where it was left (`place`).
             + " window.PaperLens.setBookmark(\(BookmarkLine.json(bookmark)), \(bookmark?.finished == false));"
         if pageLoaded { run(js) } else { pendingLoad = js }
     }
@@ -133,7 +134,7 @@ final class ReaderController: NSObject, ObservableObject {
                 delegate?.readerDidClickParagraph(id, group: dict["group"] as? String, sentenceID: dict["sid"] as? String)
             }
         case "retry": if let id = dict["id"] as? String { delegate?.readerDidRequestRetry(id) }
-        case "topParagraph": if let id = dict["id"] as? String { delegate?.readerTopParagraphChanged(id) }
+        case "place": if let paper = dict["paper"] as? String, let place = ReadingPlace(message: dict) { delegate?.readerDidScroll(paper, to: place) }
         case "annotate":
             if let id = dict["id"] as? String, let action = dict["action"] as? String {
                 delegate?.readerDidAnnotate(action: action, paragraphID: id, sentenceIDs: dict["sids"] as? [String] ?? [],
